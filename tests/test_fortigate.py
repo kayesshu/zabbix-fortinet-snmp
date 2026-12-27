@@ -1,5 +1,8 @@
 """Offline checks plus an optional Net-SNMP loopback test. No production data."""
+import io
 import json
+import secrets
+from contextlib import redirect_stdout, redirect_stderr
 import os
 from pathlib import Path
 import shutil
@@ -82,6 +85,95 @@ class GateTests(unittest.TestCase):
             result = fg.inventory(SimpleNamespace(audit=None, version="2c", repetitions=5))
         self.assertIn("stop", result)
         self.assertEqual(call.call_count, 2)
+
+    def test_timeout_unknown_model(self):
+        with patch.object(fg, "read", return_value=("timeout", {})) as call:
+            result = fg.inventory(SimpleNamespace(audit=None, version="1", repetitions=5))
+        self.assertIsNone(result["fg90g"])
+        self.assertEqual(call.call_count, 2)
+        self.assertIn("timed out", result["stop"])
+
+    def test_changed_bandwidth_syntax(self):
+        core = "FORTINET-CORE-MIB DEFINITIONS ::= BEGIN\nfortinet MODULE-IDENTITY ::= { enterprises 12356 }"
+        gate = ("FORTINET-FORTIGATE-MIB DEFINITIONS ::= BEGIN\n"
+                "fnFortiGateMib MODULE-IDENTITY ::= { fortinet 101 }\n"
+                "fgSystem OBJECT IDENTIFIER ::= { fnFortiGateMib 4 }\n"
+                "fgVWL OBJECT IDENTIFIER ::= { fgSystem 9 }\n"
+                "fgTable OBJECT IDENTIFIER ::= { fgVWL 2 }\n"
+                "fgEntry OBJECT IDENTIFIER ::= { fgTable 1 }\n"
+                "fgVWLHealthCheckLinkBandwidthIn OBJECT-TYPE SYNTAX Gauge32 ::= { fgEntry 11 }\n")
+        key = "fgVWLHealthCheckLinkBandwidthIn"
+        audit = fg.audit_mibs(core, gate)
+        self.assertEqual(audit["changedSyntax"][key], {"local": "Gauge32", "reference": "Counter32"})
+        self.assertTrue(fg.can_walk(key, audit["differences"]))
+        self.assertFalse(fg.can_walk(key, {key: "oidMismatch"}))
+        self.assertFalse(fg.can_walk("fgSysCpuUsage", {"fgSysCpuUsage": "syntaxMismatch"}))
+
+    def test_v1_counter64_omitted(self):
+        def answer(a, oids, bulk=False):
+            root = oids[0]
+            if root == fg.ID:
+                return "ok", {root: "OID: ." + fg.VENDOR["fgt90g"][0]}
+            self.assertNotIn(root, [fg.STANDARD[n] for n in ("ifHCInOctets", "ifHCOutOctets")])
+            self.assertFalse(any(root in (oid, oid + ".0") for oid, kind in fg.VENDOR.values()
+                                 if kind == "Counter64"))
+            return "ok", {root + (".1" if bulk else ""): "INTEGER: 1"}
+
+        with patch.object(fg, "read", side_effect=answer):
+            out = fg.inventory(SimpleNamespace(version="1", repetitions=5, identity_only=False, audit=None))
+        self.assertTrue(out["basicReadable"])
+        self.assertFalse(out["coreCandidate"])
+        self.assertEqual(out["groups"]["traffic32"]["complete"], 1)
+        self.assertEqual(out["scalars"]["fgSysUpTime"], "requiresV2OrV3")
+
+    @unittest.skipUnless(all(shutil.which(x) for x in ("snmpd", "snmpget", "snmpwalk", "snmpbulkwalk")),
+                         "Install Net-SNMP including the test daemon")
+    def test_prompted_versions_on_loopback(self):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.bind(("127.0.0.1", 0))
+            target = "127.0.0.1:" + str(sock.getsockname()[1])
+        with tempfile.TemporaryDirectory() as d:
+            config = Path(d) / "snmpd.conf"
+            user = "test_" + secrets.token_hex(4)
+            community, auth, priv = [secrets.token_hex(14) for _ in range(3)]
+            config.write_text(
+                f"agentAddress udp:{target}\nsysObjectID .1.3.6.1.4.1.12356.101.1.942\n"
+                f"rocommunity {community} 127.0.0.1\n"
+                f"createUser {user} SHA-256 {auth} AES {priv}\nrouser {user} priv\n")
+            proc = subprocess.Popen(
+                ["snmpd", "-f", "-Lo", "-C", "-c", str(config), "-p", d + "/pid"],
+                env=dict(os.environ, SNMP_PERSISTENT_DIR=d + "/state", HOME=d, MIBS=""),
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                time.sleep(1)
+                self.assertIsNone(proc.poll())
+                for version in ("1", "2", "3"):
+                    argv = ["probe", target, "--version", version, "--timeout", "1",
+                            "--retries", "0", "--source-ip", "127.0.0.1"]
+                    argv += ["--ask-v3"] if version == "3" else ["--ask-community"]
+                    prompts = [user, auth, priv] if version == "3" else [community]
+                    for quick in (True, False):
+                        stdout, stderr = io.StringIO(), io.StringIO()
+                        with patch.object(sys, "argv", argv + (["--identity-only"] if quick else [])), \
+                                patch.object(fg.getpass, "getpass", side_effect=prompts), \
+                                redirect_stdout(stdout), redirect_stderr(stderr):
+                            code = fg.main()
+                        for secret in prompts:
+                            self.assertFalse(secret in stdout.getvalue() + stderr.getvalue())
+                        report = json.loads(stdout.getvalue())
+                        self.assertEqual(report["version"], "2c" if version == "2" else version)
+                        self.assertTrue(report["fg90g"], (version, report["scalars"]))
+                        if quick:
+                            self.assertEqual(code, 0)
+                            self.assertEqual(len(report["scalars"]), 2)
+                        else:
+                            # Real Net-SNMP has standard interfaces but no FortiGate enterprise metrics.
+                            self.assertEqual(code, 1)
+                            key = "traffic32" if version == "1" else "traffic"
+                            self.assertGreater(report["groups"][key]["complete"], 0, (version, report["groups"][key]))
+            finally:
+                proc.terminate()
+                proc.wait(timeout=5)
 
     def test_sparse_quality(self):
         data = {n: {"7": "1"} for g in ("sdwan", "sdwanQuality") for n in fg.GROUPS[g]}

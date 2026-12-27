@@ -20,10 +20,13 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y snmp
+          (cd "$RUNNER_TEMP" && apt-get download snmpd && dpkg-deb -x snmpd_*.deb test-agent)
+          echo "$RUNNER_TEMP/test-agent/usr/sbin" >> "$GITHUB_PATH"
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install -r tests/requirements.txt
-      - name: Check both probes and synthetic SNMPv2c traffic on loopback
+      - name: Check both probes and SNMPv1, v2c and v3 traffic on loopback
         run: |
+          snmpd --version
           "$RUNNER_TEMP/venv/bin/python" -m unittest discover -s tests -v
       - name: Check selected symbols in pinned public reference MIBs
         run: |

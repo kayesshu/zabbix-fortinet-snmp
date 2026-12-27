@@ -4,6 +4,7 @@
 import argparse
 import datetime
 import getpass
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -84,8 +85,11 @@ STANDARD = {
     "ifName": "1.3.6.1.2.1.31.1.1.1.1",
     "ifAdminStatus": "1.3.6.1.2.1.2.2.1.7",
     "ifOperStatus": "1.3.6.1.2.1.2.2.1.8",
+    "ifInOctets": "1.3.6.1.2.1.2.2.1.10",
+    "ifOutOctets": "1.3.6.1.2.1.2.2.1.16",
     "ifHCInOctets": "1.3.6.1.2.1.31.1.1.1.6",
     "ifHCOutOctets": "1.3.6.1.2.1.31.1.1.1.10",
+    "ifSpeed": "1.3.6.1.2.1.2.2.1.5",
     "ifHighSpeed": "1.3.6.1.2.1.31.1.1.1.15",
     "ifInErrors": "1.3.6.1.2.1.2.2.1.14",
     "ifOutErrors": "1.3.6.1.2.1.2.2.1.20",
@@ -95,6 +99,7 @@ STANDARD = {
 GROUPS = {
     "state": ["ifName", "ifAdminStatus", "ifOperStatus"],
     "traffic": ["ifName", "ifHCInOctets", "ifHCOutOctets", "ifHighSpeed"],
+    "traffic32": ["ifName", "ifInOctets", "ifOutOctets", "ifSpeed"],
     "quality": ["ifName", "ifInErrors", "ifOutErrors", "ifInDiscards", "ifOutDiscards"],
     "sdwan": ["fgVWLHealthCheckLinkName", "fgVWLHealthCheckLinkSeq", "fgVWLHealthCheckLinkIfName", "fgVWLHealthCheckLinkState"],
     "sdwanQuality": ["fgVWLHealthCheckLinkLatency", "fgVWLHealthCheckLinkJitter", "fgVWLHealthCheckLinkPacketLoss"],
@@ -122,6 +127,10 @@ ERRORS = [
     ("toobig", "tooBig"),
     ("no community", "missingCommunity"),
     ("no securityname", "missingUser"),
+    ("unsupported security level", "securityLevel"),
+    ("decryption error", "privacy"),
+    ("unknown authentication protocol", "authProtocol"),
+    ("invalid authentication protocol", "authProtocol"),
     ("oid not increasing", "nonIncreasingOID"),
 ]
 
@@ -131,7 +140,12 @@ def utc():
 
 
 def read(a, oids, bulk=False):
-    args = ["snmpbulkwalk", "-Cr" + str(a.repetitions)] if bulk else ["snmpget", "-Cf"]
+    if not bulk:
+        args = ["snmpget", "-Cf"]
+    elif a.version == "1":
+        args = ["snmpwalk", "-CI"]  # GETNEXT only, no fallback GET on empty columns
+    else:
+        args = ["snmpbulkwalk", "-Cr" + str(a.repetitions)]
     query = oids
     args += ["-v", a.version, "-On", "-Oe", "-Ot", "-t", str(a.timeout), "-r", str(a.retries)]
     if a.version == "3":
@@ -208,7 +222,7 @@ def audit_mibs(core, gate):
             parents[m[1]] = (m[3], m[4])
             kind = re.search(r"\bSYNTAX\s+([\w-]+)", m[2])
             syntax[m[1]] = kind[1] if kind else "-"
-    differences = {}
+    differences, changed = {}, {}
     for key, (oid, kind) in VENDOR.items():
         name, arcs = key, []
         while name in parents and len(arcs) < 32:
@@ -220,7 +234,21 @@ def audit_mibs(core, gate):
             differences[key] = "oidMismatch"
         elif syntax.get(key) != kind:
             differences[key] = "syntaxMismatch"
-    return {"lastUpdated": revisions, "checked": len(VENDOR), "differences": differences}
+            # Only emit known type tokens, even if a local MIB contains unusual text.
+            known = {"Counter32", "Counter64", "Gauge32", "Gauge64", "Unsigned32",
+                     "Integer32", "INTEGER", "DisplayString", "OCTET", "CounterBasedGauge64",
+                     "Opaque", "Float", "TimeTicks", "BITS"}
+            observed = syntax.get(key)
+            changed[key] = {"reference": kind, "local": observed if observed in known else "other"}
+    return {"lastUpdated": revisions, "checked": len(VENDOR), "differences": differences,
+            "changedSyntax": changed}
+
+
+def can_walk(name, differences):
+    # These two columns can change numeric representation without moving.
+    # Record only observed wire types and coverage. Never infer units or a rate.
+    return (name not in differences or
+            (name in GROUPS["sdwanBandwidth"] and differences[name] == "syntaxMismatch"))
 
 
 def plain(raw):
@@ -274,11 +302,16 @@ def summarize_sdwan(data, count):
 
 
 def inventory(a):
-    report = {"utc": utc(), "version": a.version, "maxRepetitions": a.repetitions,
+    legacy = a.version == "1"
+    report = {"utc": utc(), "version": a.version, "maxRepetitions": None if legacy else a.repetitions,
+              "walkMethod": "GETNEXT" if legacy else "GETBULK",
               "mibAudit": a.audit, "scalars": {}, "groups": {}, "coreCandidate": False}
     differences = a.audit["differences"] if a.audit else {}
 
     def scalar(name, oid):
+        if legacy and name in VENDOR and VENDOR[name][1] == "Counter64":
+            report["scalars"][name] = "requiresV2OrV3"
+            return ""
         if name in differences:
             report["scalars"][name] = "mibMismatch"
             return ""
@@ -288,12 +321,24 @@ def inventory(a):
 
     scalar("sysUpTime", U)
     model = scalar("sysObjectID", ID).lstrip(".")
-    report["fg90g"] = model == VENDOR["fgt90g"][0]
+    report["fg90g"] = model == VENDOR["fgt90g"][0] if model else None
+    if not model:
+        if all(s in ("timeout", "processTimeout") for s in report["scalars"].values()):
+            report["stop"] = ("Both standard GETs timed out. Model unknown. Verify target, UDP port, "
+                              "poller source, interface SNMP access and community query permissions.")
+        else:
+            report["stop"] = "No readable sysObjectID. Check the SNMP access view and client profile."
+        return report
     if not model.startswith("1.3.6.1.4.1.12356.101."):
         report["stop"] = "Cannot confirm FortiGate sysObjectID. Check the SNMP view and client profile."
         return report
     if not report["fg90g"] or "fgt90g" in differences:
         report["stop"] = "Expected FG-90G model identifier could not be verified."
+        return report
+
+    if a.identity_only:
+        report["identityOnly"] = True
+        report["coreCandidate"] = None
         return report
 
     values = {n: scalar(n, VENDOR[n][0] + ".0") for n in SCALARS}
@@ -303,11 +348,20 @@ def inventory(a):
 
     data, columns = {}, {}
     for group, names in GROUPS.items():
+        if group == ("traffic" if legacy else "traffic32"):
+            continue
         for name in names:
             if name in columns:
                 continue
             root = STANDARD[name] if name in STANDARD else VENDOR[name][0]
-            status, rows = ("mibMismatch", {}) if name in differences else read(a, [root], bulk=True)
+            if not can_walk(name, differences):
+                status, rows = "mibMismatch", {}
+            elif legacy and name in VENDOR and (
+                VENDOR[name][1] == "Counter64" or name in differences
+            ):
+                status, rows = "requiresV2OrV3", {}
+            else:
+                status, rows = read(a, [root], bulk=True)
             data[name] = {k[len(root)+1:]: v for k, v in rows.items()} if status == "ok" else {}
             columns[name] = [status, len(data[name]), sorted({wire_type(v) for v in data[name].values()})]
         indexes = [set(data[n]) for n in names]
@@ -317,10 +371,13 @@ def inventory(a):
             "columns": {n: columns[n] for n in names},
         }
     report["sdwan"] = summarize_sdwan(data, values["fgVWLHealthCheckLinkNumber"])
-    report["coreCandidate"] = (
+    report["basicReadable"] = (
         all(report["scalars"][n] == "ok" for n in
             ("sysUpTime", "fgSysVersion", "fgSysCpuUsage", "fgSysMemUsage", "fgSysSesCount"))
-        and all(report["groups"][g]["complete"] for g in ("state", "traffic", "quality"))
+        and all(report["groups"][g]["complete"] for g in ("state", "traffic32" if legacy else "traffic", "quality"))
+    )
+    report["coreCandidate"] = (
+        not legacy and report["basicReadable"]
         and all(columns[n][2] == ["Counter64"] for n in ("ifHCInOctets", "ifHCOutOctets"))
     )
     return report
@@ -331,20 +388,30 @@ def probe(a):
     print(json.dumps(result, indent=2))
     if "stop" in result:
         return 2
-    return 0 if result["coreCandidate"] else 1
+    if a.identity_only:
+        return 0 if result["scalars"]["sysUpTime"] == "ok" else 1
+    return 0 if result["basicReadable" if a.version == "1" else "coreCandidate"] else 1
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("target", help="DNS name or IPv4 address with optional :port")
-    p.add_argument("--version", choices=["2c", "3"], default="2c")
-    p.add_argument("--ask-community", action="store_true", help="Prompt for the v2c read community")
+    p.add_argument("target", nargs="?", help="DNS name or IPv4 address with optional :port")
+    p.add_argument("--version", choices=["1", "2", "2c", "3"], default="2c")
+    p.add_argument("--ask-community", action="store_true", help="Prompt for the v1 or v2c read community")
+    p.add_argument("--ask-v3", action="store_true", help="Prompt for v3 authPriv credentials (SHA-256, AES-128)")
     p.add_argument("--repetitions", type=int, default=5, choices=range(1, 26))
     p.add_argument("--timeout", type=int, default=3, choices=range(1, 11))
     p.add_argument("--retries", type=int, default=1, choices=range(0, 4))
     p.add_argument("--mibs", nargs=2, type=Path, metavar=("CORE", "GATE"),
                    help="Compare the two local MIB files against the reference before polling")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--mib-only", action="store_true", help="Compare local MIBs without contacting any host")
+    mode.add_argument("--identity-only", action="store_true", help="Only GET sysUpTime and sysObjectID")
+    p.add_argument("--source-ip", type=ipaddress.IPv4Address,
+                   help="Local IPv4 for a prompted profile. Defaults to OS routing.")
     a = p.parse_args()
+    if a.version == "2":
+        a.version = "2c"
     a.audit = None
     if a.mibs:
         try:
@@ -352,28 +419,56 @@ def main():
                                    for path in a.mibs))
         except (OSError, ValueError):
             p.error("Cannot read CORE then FORTIGATE MIB. Check paths, module names and order.")
+    if a.mib_only:
+        if not a.audit:
+            p.error("--mib-only requires --mibs CORE GATE")
+        print(json.dumps(a.audit, indent=2))
+        return 0
+    if not a.target:
+        p.error("Supply the device address or use --mib-only.")
+    if a.source_ip and not (a.ask_community or a.ask_v3):
+        p.error("Use --source-ip with a prompt or configure clientaddr in your own profile.")
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*(?::[0-9]{1,5})?", a.target):
         p.error("Enter one IPv4 address or host name.")
     if ":" in a.target and not 1 <= int(a.target.split(":")[1]) <= 65535:
         p.error("Invalid port.")
-    if a.ask_community and a.version != "2c":
-        p.error("Use a Net-SNMP authPriv profile for v3.")
-    if not all(shutil.which(x) for x in ["snmpget", "snmpbulkwalk"]):
+    if a.ask_community and a.version == "3":
+        p.error("Use --ask-v3 or a Net-SNMP authPriv profile for v3.")
+    if a.ask_v3 and a.version != "3":
+        p.error("--ask-v3 requires --version 3.")
+    walker = "snmpwalk" if a.version == "1" else "snmpbulkwalk"
+    required = ["snmpget"] if a.identity_only else ["snmpget", walker]
+    if not all(shutil.which(x) for x in required):
         p.error("Install Net-SNMP client utilities.")
     a.client_env = dict(os.environ, LC_ALL="C", MIBS="")
-    if not a.ask_community:
+    if not (a.ask_community or a.ask_v3):
         return probe(a)
     warnings.simplefilter("error", getpass.GetPassWarning)
     try:
-        secret = getpass.getpass("SNMPv2c read community (hidden): ")
+        if a.ask_v3:
+            user = getpass.getpass("SNMPv3 username (hidden): ")
+            auth = getpass.getpass("SHA-256 authentication passphrase (hidden): ")
+            priv = getpass.getpass("AES-128 privacy passphrase (hidden): ")
+            if not re.fullmatch(r"[a-zA-Z0-9_.@-]{1,32}", user):
+                p.error("Use a protected profile for other username formats.")
+            if not all(re.fullmatch(r"[A-Za-z0-9_@.!%+~:/=-]{8,}", x) for x in (auth, priv)):
+                p.error("Use at least 8 characters and a protected profile for special characters.")
+            config = {"defSecurityName": user, "defAuthType": "SHA-256", "defPrivType": "AES",
+                      "defAuthPassphrase": auth, "defPrivPassphrase": priv}
+        else:
+            secret = getpass.getpass("SNMPv" + a.version + " read community (hidden): ")
+            if not re.fullmatch(r"[A-Za-z0-9_@.!%+~:/=-]+", secret):
+                p.error("Use a Net-SNMP profile for communities with special characters.")
+            config = {"defCommunity": secret}
     except (getpass.GetPassWarning, EOFError):
         p.error("Use a private terminal or a Net-SNMP profile.")
-    if not re.fullmatch(r"[A-Za-z0-9_@.!%+~:/=-]+", secret):
-        p.error("Use a Net-SNMP profile for communities with special characters.")
     with tempfile.TemporaryDirectory(prefix="fgt-") as directory:
         path = Path(directory) / "snmp.conf"
         with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
-            f.write("defCommunity " + secret + "\n")
+            for key, value in config.items():
+                f.write(key + " " + value + "\n")
+            if a.source_ip:
+                f.write("clientaddr " + str(a.source_ip) + "\n")
         a.client_env["SNMPCONFPATH"] = directory
         return probe(a)
 
