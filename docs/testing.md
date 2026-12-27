@@ -1,12 +1,12 @@
-# Testing the FortiSwitch templates
+# Testing the FortiSwitch template
 
-## What was measured for 0.1.0
+## What was measured for 0.2.0
 
-A clean Zabbix 7.4.14 PostgreSQL lab imported and reimported the YAML through the Zabbix frontend configuration importer. The server polled a synthetic SNMPv2c agent on loopback with max repetitions 5. All seven templates linked to one lab host. A second host linked only the core.
+A clean Zabbix 7.4.14 PostgreSQL lab imported and reimported the YAML through the Zabbix frontend configuration importer. The server polled a synthetic SNMPv2c agent on loopback with max repetitions 5. Every host linked just **FortiSwitch by SNMP**. The same template was also imported twice over a 0.1.0 installation with the six old add-ons unused. In a separate upgrade with the core linked to a host, the host retained its link and the same `fsw.uptime` item ID after the update and removal of the unused add-ons.
 
-| Result | Core only | All modules, one traffic row incomplete |
+| Result | Core-only agent | Full agent, one traffic row incomplete |
 |---|---:|---:|
-| Polling interval | Shipped settings | Accelerated to 5s for SNMP masters |
+| Polling interval | 5s lab interval | 5s lab interval |
 | Complete state / traffic / quality | 5 / 5 / 5 | 5 / 4 / 5 |
 | Discovered items | 45 | 73 |
 | Discovered graphs | 10 | 11 |
@@ -16,7 +16,7 @@ A clean Zabbix 7.4.14 PostgreSQL lab imported and reimported the YAML through th
 
 The full fixture yielded 3 PSE port rows, 2 power groups, 3 sensors, 2 fan/PSU rows, 1 STP row and 1 static VLAN. Normalized readings were 36.5 °C, −3 °C and 1800 RPM. An expected port-down event and PSE fault opened and recovered after clearing the fault file. The probe correctly distinguished a core-only agent from the full agent with a missing Counter64 row.
 
-This verifies a simulated workload, including a short run at the shipped core intervals. It does not certify physical models, SNMPv3 transport, dashboard rendering, real device units, all trigger paths, long-term stability or a particular device's SNMP view. Hourly checks require a longer soak. Test each model and firmware before deployment.
+Extra profiles exercised model-specific PoE suppression, sensor type Other, missing tables and explicit SNMP exception values. This verifies a simulated workload at accelerated polling intervals. It does not certify physical models, SNMPv3 transport, dashboard rendering, real device units, all trigger paths, long-term stability or a particular device's SNMP view. Hourly checks require a longer soak. Test each model and firmware before deployment.
 
 ## Repeat the offline checks
 
@@ -29,7 +29,7 @@ python3 -m pip install -r tests/requirements.txt
 python3 -m unittest discover -s tests -v
 ```
 
-These tests check template identity and keys, master references, probe alignment, sparse table membership, isolation of optional modules, rate math and default alert settings. An actual Zabbix import is a separate step.
+These tests check template identity and keys, master references, probe alignment, sparse table membership, optional table handling, rate math and default alert settings. An actual Zabbix import is a separate step.
 
 ## Repeat the end-to-end checks
 
@@ -40,10 +40,10 @@ python3 tests/agent.py --sparse --fault-file lab-fault
 ```
 
 1. In another terminal run `python3 tools/probe.py 127.0.0.1:22161 --ask-community`. Enter `fixture`. Confirm traffic has 4 complete rows while state and quality each have 5.
-2. Import `templates/fortiswitch.yaml` twice, leaving **Delete missing** off. Create host `lab-fsw` with an SNMPv2c interface on `127.0.0.1`, port `22161`, community `fixture`, max repetitions 5. Link all seven templates. Set host macro `{$FSW.LINK.ALERT:"port1"}` to `1`. Keep test notifications isolated.
+2. Import `templates/fortiswitch.yaml` twice, leaving **Delete missing** off. Create host `lab-fsw` with an SNMPv2c interface on `127.0.0.1`, port `22161`, community `fixture`, max repetitions 5. Link **FortiSwitch by SNMP**. Set host macro `{$FSW.LINK.ALERT:"port1"}` to `1`. Keep test notifications isolated.
 3. Allow time for discovery and at least three readings. At normal intervals allow 15 minutes or more for slower checks. Check **Latest data**, **Problems** and the dashboard. Verify traffic is omitted for index 100 while the status item still exists.
 4. Create an empty file named `lab-fault` in the simulator's working directory using `touch lab-fault` in that directory. Wait for link and PSE alarms. Rename the file to `lab-fault.off` to clear the simulated faults and check both recoveries.
-5. For a second profile run `python3 tests/agent.py --core --port 22163`, create host `lab-core` on port 22163 and link **FortiSwitch by SNMP** only. The probe should show all optional groups unavailable. Check five complete traffic rows.
+5. For a second profile run `python3 tests/agent.py --core --port 22163`, create host `lab-core` on port 22163 and link **FortiSwitch by SNMP** only. The probe should show all optional groups unavailable. Check five complete traffic rows and zero optional row counts. Confirm no extra template links are present.
 6. Optionally run [check_lab.sql](../tests/check_lab.sql) with read-only access to the isolated test database. Flags 0, 1, 2, 4 mean ordinary items, rules, prototypes and discovered items. The report uses the entire fixture history, so use a fresh database for comparable results.
 
 The simulator is a minimal fixture for this test suite. It implements a small subset of SNMPv2c, uses synthetic object identifiers and never queries a real switch. Stop it with Ctrl+C.

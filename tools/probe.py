@@ -165,7 +165,7 @@ def probe(a):
         code, result = read(a, [oid])
         report[key] = code
         if key == "uptime" and code != "ok":
-            report["stop"] = "Check access before testing modules."
+            report["stop"] = "Check access before testing other OIDs."
             print(json.dumps(report, indent=2))
             return 2
         if key == "model" and code == "ok":

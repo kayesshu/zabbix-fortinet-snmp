@@ -33,6 +33,8 @@ All roots in this table are relative to `1.3.6.1.2.1`. The probe lists columns i
 | stp | `17.2.15.1.3` | 2m | dot1dStpPortState by bridge port |
 | vlan | `17.7.1.4.3.1.1` | 5m | dot1qVlanStaticName by VLAN index |
 
+Each optional walk also queries the sysObjectID root `1.3.6.1.2.1.1.2` so the result remains parseable when the table is empty. The model row is removed before counting and discovery. FS-124F (model ID 12410) skips both PoE discoveries even when its agent returns disabled placeholder rows. The probe reads the model separately.
+
 Each table group has a walk master and dependent discovery. Only rows with all required columns are eligible. Missing speed can exclude a traffic row while the same port remains available in state discovery. The separate walks trade repeated name reads for independent discovery and fault isolation. A master represents one scheduled item and may generate multiple packets.
 
 - [IF-MIB](https://www.rfc-editor.org/rfc/rfc2863) uses independent ifIndex keys. Counter64 octet rates become bits/s after change per second × 8. ifHighSpeed is multiplied by 1,000,000. Zero speed suppresses utilization alerts. Counter resets can leave a gap while the rate baseline is rebuilt. Error and discard counters are Counter32.

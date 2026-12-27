@@ -18,7 +18,7 @@ The v2c prompt writes a temporary mode-0600 Net-SNMP profile inside a private di
 
 - `coreCandidate` requires the FortiSwitch branch, system scalars, memory pair and at least one complete row in each required interface group. It cannot certify hardware support. Check the actual counts.
 - `columns` lists individual read outcomes in the order shown in the [MIB reference](mibs.md). `complete` counts shared indexes. `counts` shows column sizes. Hardware class counts include only fans and power supplies.
-- A missing optional table, empty result or timeout leaves that module out of the pilot. Investigate access and model support independently. Never force a missing OID to zero.
+- An empty optional table is valid. A timeout can indicate an access or transport problem. Investigate access and model support independently. Never force a missing OID to zero.
 - For example, 5 state rows and 4 traffic rows means only four indexes carry every required traffic value. Determine which interface is absent before accepting coverage.
 - On devices that struggle with longer walks, repeat with `--repetitions 3`. Reducing repetitions increases the number of round trips. Check response completeness and timing.
 
@@ -26,10 +26,20 @@ The v2c prompt writes a temporary mode-0600 Net-SNMP profile inside a private di
 
 A readable detection table can contain placeholder rows. The probe recognizes FS-124F (non-PoE), FS-124F-POE and FS-110G-FPOE by sysObjectID. It keeps the observed row count for diagnostics.
 
-- `nonPoEModel` excludes both PoE modules for FS-124F even if the agent returns disabled entries.
-- `allDisabledNoBudget` means the table is entirely disabled and the main PSE group is unavailable. Leave the port module unlinked until PoE capability is independently confirmed. An administratively disabled PoE switch can produce this result too.
-- `verifyDetectionStates` indicates an unexpected detection code or format. Review the agent and MIB before linking.
+- `nonPoEModel` excludes PoE ports and budget for FS-124F even if the agent returns disabled entries.
+- `allDisabledNoBudget` means the table is entirely disabled and the main PSE group is unavailable. Confirm PoE capability before relying on the rows. The template explicitly skips the FS-124F placeholder table. On other models it can still show disabled entries. An administratively disabled PoE switch can produce this result too.
+- `verifyDetectionStates` indicates an unexpected detection code or format. Review the agent and MIB before relying on this reading.
 - A readable budget and all ports disabled can coexist. This does not indicate a fault. A sensor type of 1 means Other. Keep its raw value without assuming degrees or RPM.
+
+## Upgrade from 0.1.0
+
+The retained template is **FortiSwitch by SNMP**. Its UUID and original core keys are unchanged. The six old add-ons are separate objects in Zabbix. Importing 0.2.0 does not delete them.
+
+1. Export your existing templates and host settings. Inspect the old add-ons for host and template links. Optionally run `mysql --table --database=zabbix < tools/check-upgrade.sql` with read access. Check **all_links** for the six add-ons. The retained core may already be linked.
+2. **If an old add-on is linked**, first check for overlapping `fsw.*` keys. Do not update the linked core on a host that also inherits these keys. Preserve history and test the migration on a separate host. Plain unlink retains local objects that can collide with the new definitions. Unlink and clear can delete history. The automatic import path was tested with unused add-ons only.
+3. **If the old add-ons are unused**, import the new YAML with **Update existing** and **Create new** enabled for the relevant objects. Leave **Delete missing** off. Review the diff before importing. If the core is linked, discovery of the additional tables starts automatically.
+4. To keep only one entry in **Data collection → Templates**, select only the unused old templates named **FortiSwitch PoE ports by SNMP**, **FortiSwitch PoE budget by SNMP**, **FortiSwitch sensors by SNMP**, **FortiSwitch hardware by SNMP**, **FortiSwitch spanning tree by SNMP** and **FortiSwitch VLANs by SNMP**. After checking for custom changes, use **Delete** on those six only. Keep **FortiSwitch by SNMP**.
+5. Link the retained template once if needed. Verify 26 fixed items, 13 fixed triggers and 11 discovery rules at template level.
 
 ## Import and link
 
@@ -50,19 +60,19 @@ Under **Data collection → Hosts**, link **FortiSwitch by SNMP**. Wait for disc
 | `{$FSW.ERRORS.WARN}`, `{$FSW.DISCARDS.WARN}` | 1, 10 | Packets/s in either direction, three samples above threshold |
 | `{$FSW.POWER.WARN}` | 90 | Percent of rated group watts |
 | `{$FSW.TEMP.WARN}` | 75 | °C, adjust to equipment limits |
-| `{$FSW.<GROUP>.MIN}` | 1 | Minimum complete rows before interface name filters |
+| `{$FSW.<GROUP>.MIN}` | 1 for core, 0 for optional | Minimum complete rows before interface name filters |
 
-For the last row substitute STATE, TRAFFIC, QUALITY, POE, POWER, SENSOR, HARDWARE, STP or VLAN. Set each count to a stable, known minimum for this device. Leaving the default at one catches an empty result but can miss partial coverage loss.
+For the last row substitute STATE, TRAFFIC, QUALITY, POE, POWER, SENSOR, HARDWARE, STP or VLAN. Set each count to a stable, known minimum for this device. A core minimum of one detects an empty result but can miss partial loss. A zero optional minimum disables that inventory alert, including its no-data test. It leaves discovery and per-instance alarms active.
 
 Set the host macro `{$FSW.LINK.ALERT:"port1"}` to `1` for an uplink whose exact ifName is `port1`. The trigger requires at least three consistent admin-up and oper-down readings in four minutes, with recent data. An idle access port stays silent by default. Allow up to a discovery heartbeat for a changed interface name filter. Lost items are disabled after one hour and deleted after 30 days. Review retention before narrowing filters. If an ifIndex is reused, the existing item history follows that index.
 
-The uptime alarm uses a five-minute no-data window. Core alerts depend on it. Optional modules are independent and may also report lost collection. Use alert routing or host maintenance during the pilot. A walk that loses an individual row discards the missing sample. Watch complete-row counts and timestamps to detect stale readings.
+The uptime alarm uses a five-minute no-data window. Other triggers and prototypes depend on it. All optional walks run on every linked host. The template accepts an empty optional inventory by default. A positive minimum enables its missing-data alert. Use alert routing or host maintenance during the pilot. A walk that loses an individual row discards the missing sample. Watch complete-row counts and timestamps to detect stale readings.
 
 ## Acceptance and rollback
 
 1. Check expected model and firmware, memory units, CPU, switch uptime and interface labels. Agent uptime can wrap or restart independently of the switch.
 2. Confirm one busy link against switch counters using matching time windows. Check both directions. Verify capacity and error rates, including idle ports.
-3. Link a single optional module only after its probe passes. Compare PoE group and port identity against the switch UI. An independent PSE index must never be treated as an ifIndex. Validate sensor scale, hardware slots, VLANs and STP in the device UI.
+3. Check optional rows and set a minimum for each supported table. Compare PoE group and port identity against the switch UI. An independent PSE index must never be treated as an ifIndex. Validate sensor scale, hardware slots, VLANs and STP in the device UI.
 4. Observe at least 24 hours covering a busy period, two discovery cycles and all hourly items. Check unsupported items and rules, timestamps, queue, preprocessing utilization and alert noise. Test failure and recovery in a lab or approved maintenance window.
 5. Retain old monitoring until dashboard and trigger references have migrated. Export existing templates and record assignments and macro overrides before changes.
 

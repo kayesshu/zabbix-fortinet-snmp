@@ -1,4 +1,4 @@
-"""Offline checks for the public YAML, optional modules and SNMP fixture."""
+"""Offline checks for the public YAML, optional tables and SNMP fixture."""
 
 import sys
 import unittest
@@ -27,7 +27,7 @@ def recurse(obj):
 class SwitchTests(unittest.TestCase):
     def test_namespace(self):
         self.assertEqual(EXPORT["version"], "7.4")
-        self.assertEqual(len(TEMPLATES), 7)
+        self.assertEqual(len(TEMPLATES), 1)
         uuids = [d["uuid"] for d in recurse(EXPORT) if "uuid" in d]
         self.assertEqual(len(uuids), len(set(uuids)))
         for u in uuids:
@@ -48,7 +48,11 @@ class SwitchTests(unittest.TestCase):
                 self.assertRegex(target, r"^(walk|get)\[[0-9.,]+\]$")
                 if target.startswith("walk"):
                     self.assertEqual(item["history"], "0")
-                    groups[k.split(".")[1]] = target[5:-1].split(",")
+                    columns = target[5:-1].split(",")
+                    group = k.split(".")[1]
+                    if group not in ("mem", "state", "traffic", "quality"):
+                        self.assertEqual(columns.pop(0), "1.3.6.1.2.1.1.2")
+                    groups[group] = columns
                 for s in target.split("[")[1][:-1].split(","):
                     self.assertTrue(s.startswith(("1.3.6.1.2.1.", "1.3.6.1.4.1.12356.106.4.1.")))
         self.assertEqual(groups, TABLES)
@@ -69,15 +73,34 @@ class SwitchTests(unittest.TestCase):
             self.assertEqual(len(set.intersection(*indices)), expected)
         self.assertIn(oid("1.3.6.1.2.1.105.1.1.1.6.2.1"), rows)
 
-    def test_optional_modules(self):
+    def test_optional_tables(self):
         rows = data(500, core=True)
-        for i, template in enumerate(TEMPLATES):
-            for source in template["items"]:
-                if source["type"] != "SNMP_AGENT":
-                    continue
-                for path in source["snmp_oid"].split("[")[1][:-1].split(","):
-                    o = oid(path)
-                    self.assertEqual(any(k[: len(o)] == o for k in rows), i == 0, path)
+        template = TEMPLATES[0]
+        macros = {m["macro"]: m["value"] for m in template["macros"]}
+        for source in template["items"]:
+            if source["type"] != "SNMP_AGENT":
+                continue
+            roots = source["snmp_oid"].split("[")[1][:-1].split(",")
+            self.assertTrue(any(k[: len(oid(roots[0]))] == oid(roots[0]) for k in rows))
+        for section in ("poe", "power", "hardware", "sensor", "vlan", "stp"):
+            minimum = "{$FSW." + section.upper() + ".MIN}"
+            self.assertEqual(macros[minimum], "0")
+            row = next(i for i in template["items"] if i["key"] == f"fsw.{section}.rows")
+            self.assertTrue(row["triggers"][0]["expression"].startswith(minimum + ">0 and ("))
+
+    def test_single_owner(self):
+        t = TEMPLATES[0]
+        self.assertEqual(t["template"], "FortiSwitch by SNMP")
+        self.assertFalse(t.get("templates"))
+        static = [x for i in t["items"] for x in i.get("triggers", [])]
+        dynamic = [x for r in t["discovery_rules"] for x in r.get("trigger_prototypes", [])]
+        self.assertEqual((len(static), len(dynamic)), (13, 10))
+        for x in static + dynamic:
+            self.assertIn("/FortiSwitch by SNMP/", x["expression"])
+            self.assertNotIn("/FortiSwitch ", x["expression"].replace("/FortiSwitch by SNMP/", "/"))
+        for d in recurse(EXPORT):
+            if "host" in d:
+                self.assertEqual(d["host"], t["template"])
 
     def test_traffic(self):
         rule = next(

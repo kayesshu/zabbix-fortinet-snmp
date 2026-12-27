@@ -1,20 +1,22 @@
 # FortiSwitch by SNMP for Zabbix 7.4
 
-**0.1.0 · Community preview** · [Download YAML](https://raw.githubusercontent.com/kayesshu/zabbix-fortinet-snmp/main/templates/fortiswitch.yaml) · [Deployment guide](docs/deploy.md) · [MIB reference](docs/mibs.md) · [Test results](docs/testing.md)
+**0.2.0 · Community preview** · [Download YAML](https://raw.githubusercontent.com/kayesshu/zabbix-fortinet-snmp/main/templates/fortiswitch.yaml) · [Deployment guide](docs/deploy.md) · [MIB reference](docs/mibs.md) · [Test results](docs/testing.md)
 
-Monitor a directly reachable FortiSwitch with native Zabbix SNMP checks. One YAML file installs seven independent templates. Start with **FortiSwitch by SNMP** and link optional templates only for tables your switch actually returns.
+Monitor a directly reachable FortiSwitch with native Zabbix SNMP checks. Import one YAML file and link **FortiSwitch by SNMP** once. It contains every trigger, discovery rule, graph and dashboard. [Upgrading from 0.1.0?](docs/deploy.md#upgrade-from-010)
 
-The core collects CPU, memory, uptime, firmware, model object ID, port states, 64-bit bandwidth, speed, errors and discards. It includes a three-page host dashboard, per-interface graphs, value maps, inventory checks and thresholds. Link-down alerts are opt-in per interface.
+The template includes 26 fixed items, 13 fixed triggers, 11 discovery rules, 10 trigger prototypes, two fixed graphs and a three-page dashboard. Zabbix creates per-interface triggers from prototypes during discovery. Link-down alerts are opt-in per interface.
 
-| Template | Probe group | What it adds |
+| Feature | Probe group | Coverage |
 |---|---|---|
-| FortiSwitch by SNMP | `coreCandidate` | System health, state, traffic, quality |
-| FortiSwitch PoE ports by SNMP | `poe` | Detection status and persistent faults by PSE group and port |
-| FortiSwitch PoE budget by SNMP | `power` | Rated and consumed watts per main PSE group |
-| FortiSwitch sensors by SNMP | `sensor` | Sensor state, raw values, temperature and fan speed where available |
-| FortiSwitch hardware by SNMP | `hardware` | Fan and power supply operational state |
-| FortiSwitch spanning tree by SNMP | `stp` | Common spanning tree port states |
-| FortiSwitch VLANs by SNMP | `vlan` | Static VLAN names by VLAN ID |
+| System and interfaces | `coreCandidate` | CPU, memory, uptime, firmware, model, state, 64-bit bandwidth, errors and discards |
+| PoE ports | `poe` | Detection status and persistent faults by PSE group and port |
+| PoE budget | `power` | Rated and consumed watts per main PSE group |
+| Sensors | `sensor` | Sensor state, raw values, temperature and fan speed where available |
+| Hardware | `hardware` | Fan and power supply operational state |
+| Spanning tree | `stp` | Common spanning tree port states |
+| VLANs | `vlan` | Static VLAN names by VLAN ID |
+
+Optional walks still run to detect available tables. Empty optional tables create no discovered metrics and require no minimum by default. Set positive inventory minimums for features you depend on.
 
 ## First installation
 
@@ -22,7 +24,7 @@ The core collects CPU, memory, uptime, firmware, model object ID, port states, 6
 2. Run the optional [capability check](docs/deploy.md#check-the-switch) from the polling server. It outputs counts and statuses without hostnames, interface names, raw values or credentials.
 3. In **Data collection → Templates → Import**, select [fortiswitch.yaml](templates/fortiswitch.yaml), review the diff and leave **Delete missing** off.
 4. Link only **FortiSwitch by SNMP** to one host with an SNMP interface. Check **Monitoring → Latest data** for `fsw.` and compare the three complete row counts to the probe.
-5. Verify the dashboard, rates and alerts. Add one supported module at a time. Follow the [acceptance checklist](docs/deploy.md#acceptance-and-rollback) before retiring existing checks.
+5. Verify the dashboard, rates and alerts. Check discovered optional rows against actual capabilities. Follow the [acceptance checklist](docs/deploy.md#acceptance-and-rollback) before retiring existing checks.
 
 The YAML uses numeric OIDs. Production polling requires no Python, shell scripts, local MIB installation or external checks. The optional helper and simulator run separately.
 
