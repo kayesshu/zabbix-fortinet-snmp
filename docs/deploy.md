@@ -22,6 +22,15 @@ The v2c prompt writes a temporary mode-0600 Net-SNMP profile inside a private di
 - For example, 5 state rows and 4 traffic rows means only four indexes carry every required traffic value. Determine which interface is absent before accepting coverage.
 - On devices that struggle with longer walks, repeat with `--repetitions 3`. Reducing repetitions increases the number of round trips. Check response completeness and timing.
 
+### PoE exceptions
+
+A readable detection table can contain placeholder rows. The probe recognizes FS-124F (non-PoE), FS-124F-POE and FS-110G-FPOE by sysObjectID. It keeps the observed row count for diagnostics.
+
+- `nonPoEModel` excludes both PoE modules for FS-124F even if the agent returns disabled entries.
+- `allDisabledNoBudget` means the table is entirely disabled and the main PSE group is unavailable. Leave the port module unlinked until PoE capability is independently confirmed. An administratively disabled PoE switch can produce this result too.
+- `verifyDetectionStates` indicates an unexpected detection code or format. Review the agent and MIB before linking.
+- A readable budget and all ports disabled can coexist. This does not indicate a fault. A sensor type of 1 means Other. Keep its raw value without assuming degrees or RPM.
+
 ## Import and link
 
 Create a directly polled host or use the existing switch host. Configure a working SNMP interface on UDP 161 with protected credentials. Start with max repetitions 5 if the probe succeeded at 5. The combined requests setting for legacy items can stay unchanged. A Zabbix walk may require several GetBulk exchanges.
@@ -58,3 +67,16 @@ The uptime alarm uses a five-minute no-data window. Core alerts depend on it. Op
 5. Retain old monitoring until dashboard and trigger references have migrated. Export existing templates and record assignments and macro overrides before changes.
 
 To roll back, disable the new host's `fsw.` polling items and discovery rules, review their no-data alerts, and restore the old active checks. Plain **Unlink** leaves items behind. **Unlink and clear** removes inherited objects and can destroy associated history. Do not clear existing monitoring as part of this pilot.
+
+
+## Verify collection from MySQL or MariaDB
+
+Run the optional [read-only report](../tools/verify-fortiswitch.sql) in the Linux shell on a system with database access. Use an account with SELECT access to the Zabbix database. Replace the schema name as needed.
+
+```sh
+mysql --table --database=zabbix < tools/verify-fortiswitch.sql
+```
+
+The first table always shows the selected database and counts on a successful query. A zero template count means no template with the core uptime key was found. A positive template count with zero active hosts means the template may only be imported or the host or item is disabled. A silent redirected batch of SELECT statements can simply mean no matching rows. Check the client exit code and stderr for actual errors.
+
+The report counts enabled host checks whose keys start with `fsw.`. With default filters, expect two state items per complete state row, three per traffic row and four per quality row. Graph counts equal the sum of complete traffic and quality rows. After 15 minutes compare **fresh_3m** to **items** for each family. Sample counts require SQL history storage. The report includes host names, so redact output before public sharing.

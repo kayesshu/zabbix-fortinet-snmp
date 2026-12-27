@@ -129,6 +129,31 @@ def read(a, oids, bulk=False):
     return "ok", values
 
 
+# FortiSwitchOS model IDs. Leave unknown models eligible for capability checks.
+MODELS = {
+    "1.3.6.1.4.1.12356.106.1.1102": "FS-110G-FPOE",
+    "1.3.6.1.4.1.12356.106.1.12410": "FS-124F",
+    "1.3.6.1.4.1.12356.106.1.12411": "FS-124F-POE",
+}
+
+
+def assess_poe(report, detection):
+    """Distinguish readable placeholder rows from useful PoE data."""
+    ports = report["groups"]["poe"]
+    power = report["groups"]["power"]
+    if report.get("modelName") == "FS-124F":
+        for group in (ports, power):
+            group.update(candidate=False, reason="nonPoEModel")
+    elif ports["candidate"]:
+        states = {v.strip() for v in detection.values()}
+        if not states or not all(re.fullmatch(r"(?:INTEGER: *)?[1-6]", v) for v in states):
+            ports.update(candidate=False, reason="verifyDetectionStates")
+        elif all(v.endswith("1") for v in states):
+            ports["allDisabled"] = True
+            if not power["candidate"]:
+                ports.update(candidate=False, reason="allDisabledNoBudget")
+
+
 def probe(a):
     report = {"utc": utc(), "protocol": a.version, "groups": {}}
     for key, oid in [
@@ -147,6 +172,9 @@ def probe(a):
             report["switchBranch"] = bool(
                 re.fullmatch(r"(?:OID:\s*)?\.?1\.3\.6\.1\.4\.1\.12356\.106\.[0-9.]+", result[oid])
             )
+            model_oid = result[oid].split(":")[-1].strip().lstrip(".")
+            if model_oid in MODELS:
+                report["modelName"] = MODELS[model_oid]
     cache = {}
     ready = all(
         report.get(k) == "ok" for k in ("uptime", "model", "cpu", "firmware")
@@ -194,6 +222,7 @@ def probe(a):
             "counts": list(map(len, coverage)),
             "candidate": eligible,
         }
+    assess_poe(report, cache[TABLES["poe"][0]][1])
     report["coreCandidate"] = ready
     print(json.dumps(report, indent=2))
     return 0 if ready else 1
