@@ -1,0 +1,109 @@
+"""Offline checks for the public YAML, optional modules and SNMP fixture."""
+
+import sys
+import unittest
+from pathlib import Path
+import yaml
+from agent import data, oid
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from probe import TABLES
+
+EXPORT = yaml.safe_load((ROOT / "templates/fortiswitch.yaml").read_text())["zabbix_export"]
+TEMPLATES = EXPORT["templates"]
+
+
+def recurse(obj):
+    if isinstance(obj, dict):
+        yield obj
+        for child in obj.values():
+            yield from recurse(child)
+    elif isinstance(obj, list):
+        for child in obj:
+            yield from recurse(child)
+
+
+class SwitchTests(unittest.TestCase):
+    def test_namespace(self):
+        self.assertEqual(EXPORT["version"], "7.4")
+        self.assertEqual(len(TEMPLATES), 7)
+        uuids = [d["uuid"] for d in recurse(EXPORT) if "uuid" in d]
+        self.assertEqual(len(uuids), len(set(uuids)))
+        for u in uuids:
+            self.assertRegex(u, r"^[0-9a-f]{12}4[0-9a-f]{3}[89ab][0-9a-f]{15}$")
+        keys = [x["key"] for x in recurse(EXPORT) if "key" in x and "uuid" in x]
+        self.assertTrue(all(k.startswith("fsw.") for k in keys))
+        self.assertEqual(len(keys), len(set(keys)))
+
+    def test_masters_and_profiles(self):
+        groups = {}
+        for template in TEMPLATES:
+            masters = {i["key"]: i for i in template["items"] if i["type"] == "SNMP_AGENT"}
+            for i in recurse(template):
+                if "master_item" in i:
+                    self.assertIn(i["master_item"]["key"], masters)
+            for k, item in masters.items():
+                target = item["snmp_oid"]
+                self.assertRegex(target, r"^(walk|get)\[[0-9.,]+\]$")
+                if target.startswith("walk"):
+                    self.assertEqual(item["history"], "0")
+                    groups[k.split(".")[1]] = target[5:-1].split(",")
+                for s in target.split("[")[1][:-1].split(","):
+                    self.assertTrue(s.startswith(("1.3.6.1.2.1.", "1.3.6.1.4.1.12356.106.4.1.")))
+        self.assertEqual(groups, TABLES)
+
+    def test_sparse_instances(self):
+        rows = data(500, sparse=True)
+        for group, expected in [
+            ("state", 5),
+            ("traffic", 4),
+            ("quality", 5),
+            ("poe", 3),
+            ("sensor", 3),
+        ]:
+            indices = []
+            for column in TABLES[group]:
+                head = oid(column)
+                indices.append({k[len(head) :] for k in rows if k[: len(head)] == head})
+            self.assertEqual(len(set.intersection(*indices)), expected)
+        self.assertIn(oid("1.3.6.1.2.1.105.1.1.1.6.2.1"), rows)
+
+    def test_optional_modules(self):
+        rows = data(500, core=True)
+        for i, template in enumerate(TEMPLATES):
+            for source in template["items"]:
+                if source["type"] != "SNMP_AGENT":
+                    continue
+                for path in source["snmp_oid"].split("[")[1][:-1].split(","):
+                    o = oid(path)
+                    self.assertEqual(any(k[: len(o)] == o for k in rows), i == 0, path)
+
+    def test_traffic(self):
+        rule = next(
+            r for r in TEMPLATES[0]["discovery_rules"] if r["key"] == "fsw.traffic.discovery"
+        )
+        for item, col, bps in zip(rule["item_prototypes"][:2], (6, 10), (1000000, 2000000)):
+            o = "1.3.6.1.2.1.31.1.1.1." + str(col)
+            steps = item["preprocessing"]
+            self.assertEqual(steps[0]["parameters"][0], o + ".{#SNMPINDEX}")
+            self.assertEqual(steps[1]["type"], "CHANGE_PER_SECOND")
+            self.assertEqual(steps[2]["parameters"], ["8"])
+            values = [int(data(t)[oid(o + ".1")]) for t in (500, 560)]
+            self.assertGreater(min(values), 2**32)
+            self.assertEqual((values[1] - values[0]) * 8 / 60, bps)
+
+    def test_alert_policy(self):
+        macros = {m["macro"]: m["value"] for m in TEMPLATES[0]["macros"]}
+        self.assertEqual(macros["{$FSW.LINK.ALERT}"], "0")
+        for t in TEMPLATES:
+            for d in t["discovery_rules"]:
+                self.assertEqual(d["lifetime"], "30d")
+                self.assertEqual(d["enabled_lifetime"], "1h")
+                for i in d["item_prototypes"]:
+                    self.assertEqual(i["type"], "DEPENDENT")
+        self.assertEqual(len(TEMPLATES[0]["dashboards"][0]["pages"]), 3)
+
+
+if __name__ == "__main__":
+    unittest.main()

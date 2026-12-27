@@ -1,0 +1,2188 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+  - uuid: cf925358f2e04d18b7b877dab5bf387a
+    name: Templates/Network devices/Fortinet SNMP
+  templates:
+  - uuid: 0caeda79f971410286259bb756f356a0
+    template: FortiSwitch by SNMP
+    name: FortiSwitch by SNMP
+    description: Direct SNMPv2c or v3. Requires FortiSwitch system scalars and IF-MIB including high-capacity counters. Link optional templates only
+      after verifying capabilities.
+    groups:
+    - name: Templates/Network devices/Fortinet SNMP
+    items:
+    - uuid: a5768fde789141eeb57166be50c4aee4
+      name: SNMP agent uptime
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.3.0]
+      key: fsw.uptime
+      delay: 1m
+      history: 14d
+      value_type: UNSIGNED
+      tags:
+      - tag: component
+        value: system
+      units: uptime
+      preprocessing:
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+      description: Time since management subsystem initialization. TimeTicks wraps after about 497 days.
+      triggers:
+      - uuid: 4a5b2eb0ed2f43a38d9ec7a40d695304
+        name: FortiSwitch SNMP uptime missing for 5 minutes
+        expression: nodata(/FortiSwitch by SNMP/fsw.uptime,5m)=1
+        priority: HIGH
+    - uuid: 4fbd3f179ade41fc91996e889b124a34
+      name: Model object ID
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.2.0]
+      key: fsw.objectid
+      delay: 1h
+      history: 14d
+      value_type: CHAR
+      tags:
+      - tag: component
+        value: system
+      trends: '0'
+    - uuid: 60899a5da3a541f3911fd84f2f2a156f
+      name: Firmware
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.4.1.12356.106.4.1.1.0]
+      key: fsw.version
+      delay: 1h
+      history: 14d
+      value_type: CHAR
+      tags:
+      - tag: component
+        value: system
+      trends: '0'
+    - uuid: 4c5f37366652428d906d2c9579589c42
+      name: CPU utilization
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.4.1.12356.106.4.1.2.0]
+      key: fsw.cpu
+      delay: 1m
+      history: 14d
+      value_type: UNSIGNED
+      tags:
+      - tag: component
+        value: system
+      units: '%'
+      triggers:
+      - uuid: b9770d7002a24b0482adebbd367c5097
+        name: High CPU utilization
+        expression: count(/FortiSwitch by SNMP/fsw.cpu,#3)=3 and min(/FortiSwitch by SNMP/fsw.cpu,#3)>{$FSW.CPU.WARN} and nodata(/FortiSwitch by SNMP/fsw.cpu,5m)=0
+        priority: WARNING
+        dependencies:
+        - name: FortiSwitch SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiSwitch by SNMP/fsw.uptime,5m)=1
+    - uuid: 24468ff33b5d4d6684e09949550bec83
+      name: Memory raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.4.1.12356.106.4.1.3,1.3.6.1.4.1.12356.106.4.1.4]
+      key: fsw.mem.walk
+      delay: 1m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: 1ee97f2c014345b4bd32c31c2edd29d1
+      name: Memory used
+      key: fsw.mem.used
+      type: DEPENDENT
+      master_item:
+        key: fsw.mem.walk
+      history: 14d
+      value_type: UNSIGNED
+      units: '!KB'
+      tags:
+      - tag: component
+        value: system
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.106.4.1.3.0
+        - '0'
+      triggers:
+      - uuid: 0552874e65984b3e9a6ce808d51065da
+        name: FortiSwitch system metrics missing
+        expression: nodata(/FortiSwitch by SNMP/fsw.cpu,6m)=1 or nodata(/FortiSwitch by SNMP/fsw.mem.used,6m)=1 or nodata(/FortiSwitch by SNMP/fsw.mem.capacity,12m)=1
+          or last(/FortiSwitch by SNMP/fsw.mem.capacity)=0
+        priority: WARNING
+        dependencies:
+        - name: FortiSwitch SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiSwitch by SNMP/fsw.uptime,5m)=1
+    - uuid: c8bc796153314ab8bda3f6f194ea97a1
+      name: Physical memory capacity
+      key: fsw.mem.capacity
+      type: DEPENDENT
+      master_item:
+        key: fsw.mem.walk
+      history: 14d
+      value_type: UNSIGNED
+      units: '!KB'
+      tags:
+      - tag: component
+        value: system
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.106.4.1.4.0
+        - '0'
+    - uuid: 5f6ca829187b4fa282aa981847599014
+      name: Memory utilization
+      key: fsw.mem.percent
+      type: DEPENDENT
+      master_item:
+        key: fsw.mem.walk
+      history: 14d
+      value_type: FLOAT
+      units: '%'
+      tags:
+      - tag: component
+        value: system
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#USED}'
+        - 1.3.6.1.4.1.12356.106.4.1.3
+        - '0'
+        - '{#CAPACITY}'
+        - 1.3.6.1.4.1.12356.106.4.1.4
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var row = JSON.parse(value)[0];
+          if (!row || !(Number(row['{#CAPACITY}']) > 0) || !(Number(row['{#USED}']) >= 0)) return null;
+          return 100 * Number(row['{#USED}']) / Number(row['{#CAPACITY}']);
+      triggers:
+      - uuid: 35d0792699cb4a39b1baf3968ee13605
+        name: High Memory utilization
+        expression: count(/FortiSwitch by SNMP/fsw.mem.percent,#3)=3 and min(/FortiSwitch by SNMP/fsw.mem.percent,#3)>{$FSW.MEM.WARN} and nodata(/FortiSwitch
+          by SNMP/fsw.mem.percent,5m)=0
+        priority: WARNING
+        dependencies:
+        - name: FortiSwitch SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiSwitch by SNMP/fsw.uptime,5m)=1
+    - uuid: f10ce82d65794366b1790f71ab8de31c
+      name: Port raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.7,1.3.6.1.2.1.2.2.1.8]
+      key: fsw.state.walk
+      delay: 1m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: db1ce7fadade4e7781b6dddbde6cc0bc
+      name: Port complete rows
+      type: DEPENDENT
+      key: fsw.state.rows
+      history: 14d
+      master_item:
+        key: fsw.state.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.2.2.1.7
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.2.1.2.2.1.8
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 3; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return rows.length;
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: d755417fc79b4145acfb69992fbdac74
+        name: Port data missing or below expected count
+        expression: nodata(/FortiSwitch by SNMP/fsw.state.rows,12m)=1 or (count(/FortiSwitch by SNMP/fsw.state.rows,#2)=2 and max(/FortiSwitch by SNMP/fsw.state.rows,#2)<{$FSW.STATE.MIN})
+        priority: WARNING
+        dependencies:
+        - name: FortiSwitch SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiSwitch by SNMP/fsw.uptime,5m)=1
+    - uuid: 6d9af014ffb747b99e2acfa3be7f77d4
+      name: Bandwidth raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.31.1.1.1.6,1.3.6.1.2.1.31.1.1.1.10,1.3.6.1.2.1.31.1.1.1.15]
+      key: fsw.traffic.walk
+      delay: 1m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: dff7012519404e56bacc2c3702d20f43
+      name: Bandwidth complete rows
+      type: DEPENDENT
+      key: fsw.traffic.rows
+      history: 14d
+      master_item:
+        key: fsw.traffic.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.31.1.1.1.6
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.2.1.31.1.1.1.10
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.2.1.31.1.1.1.15
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 4; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return rows.length;
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: 8b8b66dc99204203843ce66e9b091ad9
+        name: Bandwidth data missing or below expected count
+        expression: nodata(/FortiSwitch by SNMP/fsw.traffic.rows,12m)=1 or (count(/FortiSwitch by SNMP/fsw.traffic.rows,#2)=2 and max(/FortiSwitch
+          by SNMP/fsw.traffic.rows,#2)<{$FSW.TRAFFIC.MIN})
+        priority: WARNING
+        dependencies:
+        - name: FortiSwitch SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiSwitch by SNMP/fsw.uptime,5m)=1
+    - uuid: e2a411ed3acd4e8e9bda474404b21d36
+      name: Packet quality raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.14,1.3.6.1.2.1.2.2.1.20,1.3.6.1.2.1.2.2.1.13,1.3.6.1.2.1.2.2.1.19]
+      key: fsw.quality.walk
+      delay: 1m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: e9b614f1aed04f018c299e7ca9956d9f
+      name: Packet quality complete rows
+      type: DEPENDENT
+      key: fsw.quality.rows
+      history: 14d
+      master_item:
+        key: fsw.quality.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.2.2.1.14
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.2.1.2.2.1.20
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.2.1.2.2.1.13
+        - '0'
+        - '{#C4}'
+        - 1.3.6.1.2.1.2.2.1.19
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 5; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return rows.length;
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: ef30ed348592470b98cf0b8ea6fad35a
+        name: Packet quality data missing or below expected count
+        expression: nodata(/FortiSwitch by SNMP/fsw.quality.rows,12m)=1 or (count(/FortiSwitch by SNMP/fsw.quality.rows,#2)=2 and max(/FortiSwitch
+          by SNMP/fsw.quality.rows,#2)<{$FSW.QUALITY.MIN})
+        priority: WARNING
+        dependencies:
+        - name: FortiSwitch SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiSwitch by SNMP/fsw.uptime,5m)=1
+    tags:
+    - tag: class
+      value: network
+    - tag: vendor
+      value: Fortinet
+    vendor:
+      name: Community
+      version: 7.4-0.1.0
+    macros:
+    - macro: '{$FSW.IF.MATCHES}'
+      value: ^.+$
+      description: Include interface names matching this regular expression.
+    - macro: '{$FSW.LINK.ALERT}'
+      value: '0'
+      description: Set {$FSW.LINK.ALERT:"port1"} to 1 on a host to require port1 up.
+    - macro: '{$FSW.CPU.WARN}'
+      value: '90'
+      description: CPU utilization warning percentage.
+    - macro: '{$FSW.MEM.WARN}'
+      value: '90'
+      description: Memory usage warning percentage.
+    - macro: '{$FSW.ERRORS.WARN}'
+      value: '1'
+      description: Sustained errors per second in either direction.
+    - macro: '{$FSW.DISCARDS.WARN}'
+      value: '10'
+      description: Sustained discards per second in either direction.
+    - macro: '{$FSW.UTIL.WARN}'
+      value: '90'
+      description: Sustained bandwidth per direction as a percentage of the current nonzero link speed.
+    - macro: '{$FSW.STATE.MIN}'
+      value: '1'
+      description: Minimum expected complete state rows before filters.
+    - macro: '{$FSW.TRAFFIC.MIN}'
+      value: '1'
+      description: Minimum expected complete traffic rows before filters.
+    - macro: '{$FSW.QUALITY.MIN}'
+      value: '1'
+      description: Minimum expected complete quality rows before filters.
+    valuemaps:
+    - uuid: 3d355ea8962d4d25b5d51406f35d196c
+      name: IF-MIB admin
+      mappings:
+      - value: '1'
+        newvalue: Up
+      - value: '2'
+        newvalue: Down
+      - value: '3'
+        newvalue: Testing
+    - uuid: c3bdb346ac344b6898758b6ecc1606ed
+      name: IF-MIB oper
+      mappings:
+      - value: '1'
+        newvalue: Up
+      - value: '2'
+        newvalue: Down
+      - value: '3'
+        newvalue: Testing
+      - value: '4'
+        newvalue: Unknown
+      - value: '5'
+        newvalue: Dormant
+      - value: '6'
+        newvalue: Not present
+      - value: '7'
+        newvalue: Lower layer down
+    discovery_rules:
+    - uuid: af0c5b314d424d95a6a98acfd3ba607f
+      name: Port discovery
+      type: DEPENDENT
+      key: fsw.state.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fsw.state.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.2.2.1.7
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.2.1.2.2.1.8
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 3; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return JSON.stringify(rows);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: f6581c9e39184da49959d6bb58ef48d5
+        name: Port {#LABEL} • Admin state
+        type: DEPENDENT
+        key: fsw.state.admin[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fsw.state.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: state
+        - tag: interface
+          value: '{#LABEL}'
+        valuemap:
+          name: IF-MIB admin
+      - uuid: c34ea050ea24419691bd7dbdf7ebb6ea
+        name: Port {#LABEL} • Operational state
+        type: DEPENDENT
+        key: fsw.state.oper[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fsw.state.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.8.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: state
+        - tag: interface
+          value: '{#LABEL}'
+        valuemap:
+          name: IF-MIB oper
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#LABEL}'
+          value: '{$FSW.IF.MATCHES}'
+      trigger_prototypes:
+      - uuid: 2e46c6db8e244c5eb83b909ee109f0bf
+        name: Expected interface {#LABEL} is down
+        expression: '{$FSW.LINK.ALERT:"{#LABEL}"}=1 and count(/FortiSwitch by SNMP/fsw.state.oper[{#SNMPINDEX}],4m,"eq",2)>=3 and count(/FortiSwitch
+          by SNMP/fsw.state.oper[{#SNMPINDEX}],4m,"ne",2)=0 and count(/FortiSwitch by SNMP/fsw.state.admin[{#SNMPINDEX}],4m,"eq",1)>=3 and count(/FortiSwitch
+          by SNMP/fsw.state.admin[{#SNMPINDEX}],4m,"ne",1)=0 and nodata(/FortiSwitch by SNMP/fsw.state.oper[{#SNMPINDEX}],2m)=0 and nodata(/FortiSwitch
+          by SNMP/fsw.state.admin[{#SNMPINDEX}],2m)=0'
+        priority: AVERAGE
+        dependencies:
+        - name: FortiSwitch SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiSwitch by SNMP/fsw.uptime,5m)=1
+    - uuid: 000d3193c2634744a3a701cbf97b5c0a
+      name: Bandwidth discovery
+      type: DEPENDENT
+      key: fsw.traffic.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fsw.traffic.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.31.1.1.1.6
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.2.1.31.1.1.1.10
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.2.1.31.1.1.1.15
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 4; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return JSON.stringify(rows);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: c84517501f06463e8024f71fff46111f
+        name: Bandwidth {#LABEL} • Received
+        type: DEPENDENT
+        key: fsw.traffic.rx[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fsw.traffic.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: traffic
+        - tag: interface
+          value: '{#LABEL}'
+        units: bps
+      - uuid: 605b83d5941046f3b05ab802a693cf30
+        name: Bandwidth {#LABEL} • Sent
+        type: DEPENDENT
+        key: fsw.traffic.tx[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fsw.traffic.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.10.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: traffic
+        - tag: interface
+          value: '{#LABEL}'
+        units: bps
+      - uuid: 4be2ccae7496435e95d322ab7985d7cf
+        name: Bandwidth {#LABEL} • Speed
+        type: DEPENDENT
+        key: fsw.traffic.speed[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fsw.traffic.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.15.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1000000'
+        tags:
+        - tag: component
+          value: traffic
+        - tag: interface
+          value: '{#LABEL}'
+        units: bps
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#LABEL}'
+          value: '{$FSW.IF.MATCHES}'
+      graph_prototypes:
+      - uuid: 76cec06d416848ffbbc886afd27a6f04
+        name: FortiSwitch bandwidth {#LABEL} (ifIndex {#SNMPINDEX})
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiSwitch by SNMP
+            key: fsw.traffic.rx[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: 00896B
+          item:
+            host: FortiSwitch by SNMP
+            key: fsw.traffic.tx[{#SNMPINDEX}]
+      trigger_prototypes:
+      - uuid: 4d9cefea7c334df58f110661d4f8a82b
+        name: High bandwidth on {#LABEL}
+        expression: last(/FortiSwitch by SNMP/fsw.traffic.speed[{#SNMPINDEX}])>0 and nodata(/FortiSwitch by SNMP/fsw.traffic.speed[{#SNMPINDEX}],3m)=0
+          and ((count(/FortiSwitch by SNMP/fsw.traffic.rx[{#SNMPINDEX}],#3)=3 and min(/FortiSwitch by SNMP/fsw.traffic.rx[{#SNMPINDEX}],#3)>last(/FortiSwitch
+          by SNMP/fsw.traffic.speed[{#SNMPINDEX}])*{$FSW.UTIL.WARN}/100 and nodata(/FortiSwitch by SNMP/fsw.traffic.rx[{#SNMPINDEX}],5m)=0) or (count(/FortiSwitch
+          by SNMP/fsw.traffic.tx[{#SNMPINDEX}],#3)=3 and min(/FortiSwitch by SNMP/fsw.traffic.tx[{#SNMPINDEX}],#3)>last(/FortiSwitch by SNMP/fsw.traffic.speed[{#SNMPINDEX}])*{$FSW.UTIL.WARN}/100
+          and nodata(/FortiSwitch by SNMP/fsw.traffic.tx[{#SNMPINDEX}],5m)=0))
+        priority: WARNING
+        dependencies:
+        - name: FortiSwitch SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiSwitch by SNMP/fsw.uptime,5m)=1
+    - uuid: f14665670d50446d9ee3699be2d8d4d7
+      name: Packet quality discovery
+      type: DEPENDENT
+      key: fsw.quality.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fsw.quality.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.2.2.1.14
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.2.1.2.2.1.20
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.2.1.2.2.1.13
+        - '0'
+        - '{#C4}'
+        - 1.3.6.1.2.1.2.2.1.19
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 5; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return JSON.stringify(rows);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: d663a29195e94181a7ba9b799381bbe9
+        name: Packet quality {#LABEL} • Ingress errors
+        type: DEPENDENT
+        key: fsw.quality.rx.errors[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fsw.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.14.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      - uuid: 7342965d305841faa7f26bb024c394f8
+        name: Packet quality {#LABEL} • Egress errors
+        type: DEPENDENT
+        key: fsw.quality.tx.errors[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fsw.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.20.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      - uuid: 9949bfa4091c4812872edb7ef5b797bc
+        name: Packet quality {#LABEL} • Ingress discards
+        type: DEPENDENT
+        key: fsw.quality.rx.discards[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fsw.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.13.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      - uuid: d940e4806e9441f9ad36a74744f4152d
+        name: Packet quality {#LABEL} • Egress discards
+        type: DEPENDENT
+        key: fsw.quality.tx.discards[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fsw.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.19.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#LABEL}'
+          value: '{$FSW.IF.MATCHES}'
+      graph_prototypes:
+      - uuid: b035207b75f94df9a3c36bc45c5881e3
+        name: FortiSwitch errors and discards {#LABEL} (ifIndex {#SNMPINDEX})
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiSwitch by SNMP
+            key: fsw.quality.rx.errors[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: 00896B
+          item:
+            host: FortiSwitch by SNMP
+            key: fsw.quality.tx.errors[{#SNMPINDEX}]
+        - sortorder: '2'
+          color: CE6836
+          item:
+            host: FortiSwitch by SNMP
+            key: fsw.quality.rx.discards[{#SNMPINDEX}]
+        - sortorder: '3'
+          color: 9551A6
+          item:
+            host: FortiSwitch by SNMP
+            key: fsw.quality.tx.discards[{#SNMPINDEX}]
+      trigger_prototypes:
+      - uuid: 4ab22e6f76f047ab9025d5f4b8943712
+        name: Sustained errors on {#LABEL}
+        expression: (count(/FortiSwitch by SNMP/fsw.quality.rx.errors[{#SNMPINDEX}],#3)=3 and min(/FortiSwitch by SNMP/fsw.quality.rx.errors[{#SNMPINDEX}],#3)>{$FSW.ERRORS.WARN}
+          and nodata(/FortiSwitch by SNMP/fsw.quality.rx.errors[{#SNMPINDEX}],5m)=0) or (count(/FortiSwitch by SNMP/fsw.quality.tx.errors[{#SNMPINDEX}],#3)=3
+          and min(/FortiSwitch by SNMP/fsw.quality.tx.errors[{#SNMPINDEX}],#3)>{$FSW.ERRORS.WARN} and nodata(/FortiSwitch by SNMP/fsw.quality.tx.errors[{#SNMPINDEX}],5m)=0)
+        priority: WARNING
+        dependencies:
+        - name: FortiSwitch SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiSwitch by SNMP/fsw.uptime,5m)=1
+      - uuid: b1f51704b8a04ee4b917f79c14d483fe
+        name: Sustained discards on {#LABEL}
+        expression: (count(/FortiSwitch by SNMP/fsw.quality.rx.discards[{#SNMPINDEX}],#3)=3 and min(/FortiSwitch by SNMP/fsw.quality.rx.discards[{#SNMPINDEX}],#3)>{$FSW.DISCARDS.WARN}
+          and nodata(/FortiSwitch by SNMP/fsw.quality.rx.discards[{#SNMPINDEX}],5m)=0) or (count(/FortiSwitch by SNMP/fsw.quality.tx.discards[{#SNMPINDEX}],#3)=3
+          and min(/FortiSwitch by SNMP/fsw.quality.tx.discards[{#SNMPINDEX}],#3)>{$FSW.DISCARDS.WARN} and nodata(/FortiSwitch by SNMP/fsw.quality.tx.discards[{#SNMPINDEX}],5m)=0)
+        priority: WARNING
+        dependencies:
+        - name: FortiSwitch SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiSwitch by SNMP/fsw.uptime,5m)=1
+    dashboards:
+    - uuid: c3fbea2bbdc64de5991ae1ce473d12d5
+      name: FortiSwitch overview
+      pages:
+      - name: Health
+        widgets:
+        - type: item
+          name: Agent uptime
+          x: '0'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiSwitch by SNMP
+              key: fsw.uptime
+          - type: INTEGER
+            name: show.0
+            value: '2'
+        - type: item
+          name: Firmware
+          x: '18'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiSwitch by SNMP
+              key: fsw.version
+          - type: INTEGER
+            name: show.0
+            value: '2'
+        - type: item
+          name: CPU
+          x: '36'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiSwitch by SNMP
+              key: fsw.cpu
+          - type: INTEGER
+            name: show.0
+            value: '2'
+        - type: item
+          name: Memory
+          x: '54'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiSwitch by SNMP
+              key: fsw.mem.percent
+          - type: INTEGER
+            name: show.0
+            value: '2'
+        - type: graph
+          x: '0'
+          y: '3'
+          width: '36'
+          height: '6'
+          fields:
+          - type: GRAPH
+            name: graphid.0
+            value:
+              host: FortiSwitch by SNMP
+              name: FortiSwitch CPU and memory utilization
+          - type: STRING
+            name: reference
+            value: FSWA0
+        - type: graph
+          x: '36'
+          y: '3'
+          width: '36'
+          height: '6'
+          fields:
+          - type: GRAPH
+            name: graphid.0
+            value:
+              host: FortiSwitch by SNMP
+              name: FortiSwitch complete interface rows
+          - type: STRING
+            name: reference
+            value: FSWA1
+      - name: Bandwidth
+        widgets:
+        - type: graphprototype
+          x: '0'
+          y: '0'
+          width: '72'
+          height: '15'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiSwitch by SNMP
+              name: FortiSwitch bandwidth {#LABEL} (ifIndex {#SNMPINDEX})
+          - type: STRING
+            name: reference
+            value: FSWA2
+          - type: INTEGER
+            name: columns
+            value: '2'
+          - type: INTEGER
+            name: rows
+            value: '3'
+      - name: Errors and discards
+        widgets:
+        - type: graphprototype
+          x: '0'
+          y: '0'
+          width: '72'
+          height: '15'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiSwitch by SNMP
+              name: FortiSwitch errors and discards {#LABEL} (ifIndex {#SNMPINDEX})
+          - type: STRING
+            name: reference
+            value: FSWA3
+          - type: INTEGER
+            name: columns
+            value: '2'
+          - type: INTEGER
+            name: rows
+            value: '3'
+  - uuid: 235386cf8b4f4f7a803790b985fb381b
+    template: FortiSwitch PoE ports by SNMP
+    name: FortiSwitch PoE ports by SNMP
+    description: Optional POWER-ETHERNET-MIB. PSE group.port is independent of ifIndex. Confirm the physical mapping before wiring alerts to tickets.
+    groups:
+    - name: Templates/Network devices/Fortinet SNMP
+    items:
+    - uuid: 0bca0b1b02f9479fbb2ceb3d2db67803
+      name: PSE group.port raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.105.1.1.1.6]
+      key: fsw.poe.walk
+      delay: 2m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: a1de85e5d2a7408f814fe7f705c58df2
+      name: PSE group.port complete rows
+      type: DEPENDENT
+      key: fsw.poe.rows
+      history: 14d
+      master_item:
+        key: fsw.poe.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.105.1.1.1.6
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 1; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}']}); }
+          }
+          return rows.length;
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: 4ac1a83f6268437187379c8f3b3036be
+        name: PSE group.port data missing or below expected count
+        expression: nodata(/FortiSwitch PoE ports by SNMP/fsw.poe.rows,12m)=1 or (count(/FortiSwitch PoE ports by SNMP/fsw.poe.rows,#2)=2 and max(/FortiSwitch
+          PoE ports by SNMP/fsw.poe.rows,#2)<{$FSW.POE.MIN})
+        priority: WARNING
+    tags:
+    - tag: class
+      value: network
+    - tag: vendor
+      value: Fortinet
+    vendor:
+      name: Community
+      version: 7.4-0.1.0
+    valuemaps:
+    - uuid: 4b313a990c7c40bb96cb039e0c5951be
+      name: PSE detection
+      mappings:
+      - value: '1'
+        newvalue: Disabled
+      - value: '2'
+        newvalue: Searching
+      - value: '3'
+        newvalue: Delivering power
+      - value: '4'
+        newvalue: Fault
+      - value: '5'
+        newvalue: Test
+      - value: '6'
+        newvalue: Other fault
+    macros:
+    - macro: '{$FSW.POE.MIN}'
+      value: '1'
+      description: Minimum expected complete poe rows before filters.
+    discovery_rules:
+    - uuid: 453337b5ae75428e9b460e971da9c376
+      name: PSE group.port discovery
+      type: DEPENDENT
+      key: fsw.poe.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fsw.poe.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.105.1.1.1.6
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 1; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}']}); }
+          }
+          return JSON.stringify(rows);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: 9aabf8a928db41c984ea5f279eac4b5e
+        name: PSE group.port {#SNMPINDEX} • Delivery state
+        type: DEPENDENT
+        key: fsw.poe.detection[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fsw.poe.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.105.1.1.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: poe
+        - tag: index
+          value: '{#SNMPINDEX}'
+        valuemap:
+          name: PSE detection
+      trigger_prototypes:
+      - uuid: 6504f0866d984dd1901294b0fe5bc540
+        name: PoE fault at PSE {#SNMPINDEX}
+        expression: count(/FortiSwitch PoE ports by SNMP/fsw.poe.detection[{#SNMPINDEX}],#2,"eq",4)+count(/FortiSwitch PoE ports by SNMP/fsw.poe.detection[{#SNMPINDEX}],#2,"eq",6)=2
+          and nodata(/FortiSwitch PoE ports by SNMP/fsw.poe.detection[{#SNMPINDEX}],5m)=0
+        priority: WARNING
+  - uuid: 4a86746ddb6744198f7ac61601fb4462
+    template: FortiSwitch PoE budget by SNMP
+    name: FortiSwitch PoE budget by SNMP
+    description: Optional POWER-ETHERNET-MIB main PSE groups. Verify both columns in watts before linking.
+    groups:
+    - name: Templates/Network devices/Fortinet SNMP
+    items:
+    - uuid: ff2a4d9e74aa4d99a4827db4b762ccd4
+      name: Power group raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.105.1.3.1.1.2,1.3.6.1.2.1.105.1.3.1.1.4]
+      key: fsw.power.walk
+      delay: 2m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: 315303db79064df885fa2711cb090ca0
+      name: Power group complete rows
+      type: DEPENDENT
+      key: fsw.power.rows
+      history: 14d
+      master_item:
+        key: fsw.power.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.105.1.3.1.1.2
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.105.1.3.1.1.4
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 2; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}']}); }
+          }
+          return rows.length;
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: cc481ff700a04b0781172da802a5b90c
+        name: Power group data missing or below expected count
+        expression: nodata(/FortiSwitch PoE budget by SNMP/fsw.power.rows,12m)=1 or (count(/FortiSwitch PoE budget by SNMP/fsw.power.rows,#2)=2 and
+          max(/FortiSwitch PoE budget by SNMP/fsw.power.rows,#2)<{$FSW.POWER.MIN})
+        priority: WARNING
+    tags:
+    - tag: class
+      value: network
+    - tag: vendor
+      value: Fortinet
+    vendor:
+      name: Community
+      version: 7.4-0.1.0
+    macros:
+    - macro: '{$FSW.POWER.WARN}'
+      value: '90'
+      description: Warn above this percentage of the PSE group power rating.
+    - macro: '{$FSW.POWER.MIN}'
+      value: '1'
+      description: Minimum expected complete power rows before filters.
+    discovery_rules:
+    - uuid: 18b3df1cbc9d449f9bd8220ca6e7e994
+      name: Power group discovery
+      type: DEPENDENT
+      key: fsw.power.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fsw.power.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.105.1.3.1.1.2
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.105.1.3.1.1.4
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 2; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}']}); }
+          }
+          return JSON.stringify(rows);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: 09ea2b28f0e74b21b8dc56e1e44172c6
+        name: Power group {#SNMPINDEX} • Rated power
+        type: DEPENDENT
+        key: fsw.power.limit[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fsw.power.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.105.1.3.1.1.2.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: power
+        - tag: index
+          value: '{#SNMPINDEX}'
+        units: W
+      - uuid: 6ecb60c49c1a4afd80188a5d0f92d15e
+        name: Power group {#SNMPINDEX} • Consumption
+        type: DEPENDENT
+        key: fsw.power.used[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fsw.power.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.105.1.3.1.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: power
+        - tag: index
+          value: '{#SNMPINDEX}'
+        units: W
+      graph_prototypes:
+      - uuid: b3948ba861e347b59406e140b8d7ad9f
+        name: FortiSwitch power group {#SNMPINDEX}
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiSwitch PoE budget by SNMP
+            key: fsw.power.limit[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: 00896B
+          item:
+            host: FortiSwitch PoE budget by SNMP
+            key: fsw.power.used[{#SNMPINDEX}]
+      trigger_prototypes:
+      - uuid: 6ad949557ce64e7ba804dd0922d115a8
+        name: Low PoE headroom on group {#SNMPINDEX}
+        expression: last(/FortiSwitch PoE budget by SNMP/fsw.power.limit[{#SNMPINDEX}])>0 and count(/FortiSwitch PoE budget by SNMP/fsw.power.used[{#SNMPINDEX}],#3)=3
+          and min(/FortiSwitch PoE budget by SNMP/fsw.power.used[{#SNMPINDEX}],#3)>last(/FortiSwitch PoE budget by SNMP/fsw.power.limit[{#SNMPINDEX}])*{$FSW.POWER.WARN}/100
+          and nodata(/FortiSwitch PoE budget by SNMP/fsw.power.used[{#SNMPINDEX}],5m)=0
+        priority: WARNING
+  - uuid: ee416bcea10642ce96d3fc483f286f7a
+    template: FortiSwitch sensors by SNMP
+    name: FortiSwitch sensors by SNMP
+    description: Optional ENTITY-SENSOR-MIB. Raw readings retain scale and precision. Only temperature and fan-speed readings have normalized numeric
+      items.
+    groups:
+    - name: Templates/Network devices/Fortinet SNMP
+    items:
+    - uuid: 02b964ad0ff1468ba55084f6d31a9635
+      name: Sensor index raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.99.1.1.1.1,1.3.6.1.2.1.99.1.1.1.2,1.3.6.1.2.1.99.1.1.1.3,1.3.6.1.2.1.99.1.1.1.4,1.3.6.1.2.1.99.1.1.1.5]
+      key: fsw.sensor.walk
+      delay: 2m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: 8c7664d03b8c49bb939ccede80e44a00
+      name: Sensor index complete rows
+      type: DEPENDENT
+      key: fsw.sensor.rows
+      history: 14d
+      master_item:
+        key: fsw.sensor.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.99.1.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.99.1.1.1.2
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.2.1.99.1.1.1.3
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.2.1.99.1.1.1.4
+        - '0'
+        - '{#C4}'
+        - 1.3.6.1.2.1.99.1.1.1.5
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 5; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}']}); }
+          }
+          return rows.length;
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: 71e6e7208e2749fc8deb55b47e52e3fb
+        name: Sensor index data missing or below expected count
+        expression: nodata(/FortiSwitch sensors by SNMP/fsw.sensor.rows,12m)=1 or (count(/FortiSwitch sensors by SNMP/fsw.sensor.rows,#2)=2 and max(/FortiSwitch
+          sensors by SNMP/fsw.sensor.rows,#2)<{$FSW.SENSOR.MIN})
+        priority: WARNING
+    tags:
+    - tag: class
+      value: network
+    - tag: vendor
+      value: Fortinet
+    vendor:
+      name: Community
+      version: 7.4-0.1.0
+    valuemaps:
+    - uuid: 23531ee5627d4224b06a6227bfe6b306
+      name: Sensor status
+      mappings:
+      - value: '1'
+        newvalue: OK
+      - value: '2'
+        newvalue: Unavailable
+      - value: '3'
+        newvalue: Nonoperational
+    - uuid: 3d328293a741486498aef2c77cd214b8
+      name: Sensor type
+      mappings:
+      - value: '1'
+        newvalue: Other
+      - value: '2'
+        newvalue: Unknown
+      - value: '3'
+        newvalue: AC volts
+      - value: '4'
+        newvalue: DC volts
+      - value: '5'
+        newvalue: Amperes
+      - value: '6'
+        newvalue: Watts
+      - value: '7'
+        newvalue: Hertz
+      - value: '8'
+        newvalue: Celsius
+      - value: '9'
+        newvalue: Relative humidity
+      - value: '10'
+        newvalue: RPM
+      - value: '11'
+        newvalue: Cubic metres per minute
+      - value: '12'
+        newvalue: Truth value
+    macros:
+    - macro: '{$FSW.SENSOR.MIN}'
+      value: '1'
+      description: Minimum expected complete sensor rows before filters.
+    - macro: '{$FSW.TEMP.WARN}'
+      value: '75'
+      description: Temperature warning in degrees Celsius. Check manufacturer limits.
+    discovery_rules:
+    - uuid: 7ba84bd1e03142379391f579778254a0
+      name: Sensor index discovery
+      type: DEPENDENT
+      key: fsw.sensor.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fsw.sensor.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.99.1.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.99.1.1.1.2
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.2.1.99.1.1.1.3
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.2.1.99.1.1.1.4
+        - '0'
+        - '{#C4}'
+        - 1.3.6.1.2.1.99.1.1.1.5
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 5; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}']}); }
+          }
+          return JSON.stringify(rows);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: 17b6278254ea4377ad525ff76d4985b8
+        name: Sensor index {#SNMPINDEX} • Type
+        type: DEPENDENT
+        key: fsw.sensor.kind[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fsw.sensor.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.99.1.1.1.1.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: sensor
+        - tag: index
+          value: '{#SNMPINDEX}'
+        valuemap:
+          name: Sensor type
+      - uuid: 0d1a287f133d458aaa7730186b125825
+        name: Sensor index {#SNMPINDEX} • Scale code
+        type: DEPENDENT
+        key: fsw.sensor.scale[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fsw.sensor.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.99.1.1.1.2.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: sensor
+        - tag: index
+          value: '{#SNMPINDEX}'
+      - uuid: d13ed470f570441691e6fbec1a1b93ac
+        name: Sensor index {#SNMPINDEX} • Precision
+        type: DEPENDENT
+        key: fsw.sensor.precision[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fsw.sensor.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.99.1.1.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: sensor
+        - tag: index
+          value: '{#SNMPINDEX}'
+      - uuid: dbf5dc1c26654cb9b1e8fa720bd240c2
+        name: Sensor index {#SNMPINDEX} • Raw reading
+        type: DEPENDENT
+        key: fsw.sensor.raw[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fsw.sensor.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.99.1.1.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: sensor
+        - tag: index
+          value: '{#SNMPINDEX}'
+      - uuid: 48fc2f491f7a472fa2053814f27dc50e
+        name: Sensor index {#SNMPINDEX} • Status
+        type: DEPENDENT
+        key: fsw.sensor.status[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fsw.sensor.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.99.1.1.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: sensor
+        - tag: index
+          value: '{#SNMPINDEX}'
+        valuemap:
+          name: Sensor status
+      trigger_prototypes:
+      - uuid: 502160b8fef542cba03aea18a0414bda
+        name: Sensor {#SNMPINDEX} is nonoperational
+        expression: count(/FortiSwitch sensors by SNMP/fsw.sensor.status[{#SNMPINDEX}],#2,"eq",3)=2 and nodata(/FortiSwitch sensors by SNMP/fsw.sensor.status[{#SNMPINDEX}],5m)=0
+        priority: WARNING
+    - uuid: 8c00e8a9cf354d678068e7b0e6fa2c7a
+      name: Temperature discovery
+      type: DEPENDENT
+      key: fsw.sensor.temp.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fsw.sensor.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.99.1.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.99.1.1.1.2
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.2.1.99.1.1.1.3
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.2.1.99.1.1.1.4
+        - '0'
+        - '{#C4}'
+        - 1.3.6.1.2.1.99.1.1.1.5
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var a=JSON.parse(value), out=[];
+          for (var i=0; i<a.length; i++) {
+              var r=a[i], scale=Number(r['{#C1}']), prec=Number(r['{#C2}']);
+              if (+r['{#C0}']===8 && r['{#C3}']!=null && +r['{#C4}']===1 && scale>=1 && scale<=17 && prec>=-8 && prec<=9)
+                  out.push({'{#SNMPINDEX}':r['{#SNMPINDEX}']});
+          }
+          return JSON.stringify(out);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: 264752484f574a3b96b3f7a35495c254
+        name: Sensor index {#SNMPINDEX} • Temperature
+        key: fsw.sensor.temp[{#SNMPINDEX}]
+        type: DEPENDENT
+        value_type: FLOAT
+        units: °C
+        history: 14d
+        master_item:
+          key: fsw.sensor.walk
+        tags:
+        - tag: component
+          value: sensor
+        preprocessing:
+        - type: SNMP_WALK_TO_JSON
+          parameters:
+          - '{#V1}'
+          - 1.3.6.1.2.1.99.1.1.1.1
+          - '0'
+          - '{#V2}'
+          - 1.3.6.1.2.1.99.1.1.1.2
+          - '0'
+          - '{#V3}'
+          - 1.3.6.1.2.1.99.1.1.1.3
+          - '0'
+          - '{#V4}'
+          - 1.3.6.1.2.1.99.1.1.1.4
+          - '0'
+          - '{#V5}'
+          - 1.3.6.1.2.1.99.1.1.1.5
+          - '0'
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            var rows = JSON.parse(value);
+            for (var j=0; j<rows.length; j++) {
+                var r = rows[j];
+                if (r['{#SNMP'+'INDEX}'] != '{#SNMPINDEX}') continue;
+                if (+r['{#V1}'] !== 8 || +r['{#V5}'] !== 1) return null;
+                var scale = Number(r['{#V2}']), precision = Number(r['{#V3}']), raw = Number(r['{#V4}']);
+                if (!(scale >= 1 && scale <= 17 && precision >= -8 && precision <= 9 && Math.abs(raw) < 1000000000)) return null;
+                return raw * Math.pow(10, (scale-9)*3 - Math.max(precision,0));
+            }
+            return null;
+      trigger_prototypes:
+      - uuid: 4173eddaced54e8ab53cfd1496476144
+        name: High temperature at sensor {#SNMPINDEX}
+        expression: count(/FortiSwitch sensors by SNMP/fsw.sensor.temp[{#SNMPINDEX}],#3)=3 and min(/FortiSwitch sensors by SNMP/fsw.sensor.temp[{#SNMPINDEX}],#3)>{$FSW.TEMP.WARN}
+          and nodata(/FortiSwitch sensors by SNMP/fsw.sensor.temp[{#SNMPINDEX}],5m)=0
+        priority: WARNING
+    - uuid: 7ca0dd9090534be292ec5a4e509ecbea
+      name: Fan speed discovery
+      type: DEPENDENT
+      key: fsw.sensor.rpm.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fsw.sensor.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.99.1.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.99.1.1.1.2
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.2.1.99.1.1.1.3
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.2.1.99.1.1.1.4
+        - '0'
+        - '{#C4}'
+        - 1.3.6.1.2.1.99.1.1.1.5
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var a=JSON.parse(value), out=[];
+          for (var i=0; i<a.length; i++) {
+              var r=a[i], scale=Number(r['{#C1}']), prec=Number(r['{#C2}']);
+              if (+r['{#C0}']===10 && r['{#C3}']!=null && +r['{#C4}']===1 && scale>=1 && scale<=17 && prec>=-8 && prec<=9)
+                  out.push({'{#SNMPINDEX}':r['{#SNMPINDEX}']});
+          }
+          return JSON.stringify(out);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: 67de1dc67b6641a6aa715650c03dbf21
+        name: Sensor index {#SNMPINDEX} • Fan speed
+        key: fsw.sensor.rpm[{#SNMPINDEX}]
+        type: DEPENDENT
+        value_type: FLOAT
+        units: rpm
+        history: 14d
+        master_item:
+          key: fsw.sensor.walk
+        tags:
+        - tag: component
+          value: sensor
+        preprocessing:
+        - type: SNMP_WALK_TO_JSON
+          parameters:
+          - '{#V1}'
+          - 1.3.6.1.2.1.99.1.1.1.1
+          - '0'
+          - '{#V2}'
+          - 1.3.6.1.2.1.99.1.1.1.2
+          - '0'
+          - '{#V3}'
+          - 1.3.6.1.2.1.99.1.1.1.3
+          - '0'
+          - '{#V4}'
+          - 1.3.6.1.2.1.99.1.1.1.4
+          - '0'
+          - '{#V5}'
+          - 1.3.6.1.2.1.99.1.1.1.5
+          - '0'
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            var rows = JSON.parse(value);
+            for (var j=0; j<rows.length; j++) {
+                var r = rows[j];
+                if (r['{#SNMP'+'INDEX}'] != '{#SNMPINDEX}') continue;
+                if (+r['{#V1}'] !== 10 || +r['{#V5}'] !== 1) return null;
+                var scale = Number(r['{#V2}']), precision = Number(r['{#V3}']), raw = Number(r['{#V4}']);
+                if (!(scale >= 1 && scale <= 17 && precision >= -8 && precision <= 9 && Math.abs(raw) < 1000000000)) return null;
+                return raw * Math.pow(10, (scale-9)*3 - Math.max(precision,0));
+            }
+            return null;
+  - uuid: db940743c7344824b8ecc32713ab91c5
+    template: FortiSwitch hardware by SNMP
+    name: FortiSwitch hardware by SNMP
+    description: Optional ENTITY-MIB with ENTITY-STATE-MIB. Discovers power supply and fan entries by entPhysicalIndex.
+    groups:
+    - name: Templates/Network devices/Fortinet SNMP
+    items:
+    - uuid: 5dc41a718be74ccc82519c96416e1c96
+      name: Hardware index raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.47.1.1.1.1.5,1.3.6.1.2.1.131.1.1.1.3]
+      key: fsw.hardware.walk
+      delay: 2m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: 774668f8ae9d415b9c0640e398ed2f66
+      name: Hardware index complete rows
+      type: DEPENDENT
+      key: fsw.hardware.rows
+      history: 14d
+      master_item:
+        key: fsw.hardware.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.47.1.1.1.1.5
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.131.1.1.1.3
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 2; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok && (+r['{#C0}']===6 || +r['{#C0}']===7)) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}']}); }
+          }
+          return rows.length;
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: b5991c0d4e514c5581b667ebd5b0a823
+        name: Hardware index data missing or below expected count
+        expression: nodata(/FortiSwitch hardware by SNMP/fsw.hardware.rows,12m)=1 or (count(/FortiSwitch hardware by SNMP/fsw.hardware.rows,#2)=2 and
+          max(/FortiSwitch hardware by SNMP/fsw.hardware.rows,#2)<{$FSW.HARDWARE.MIN})
+        priority: WARNING
+    tags:
+    - tag: class
+      value: network
+    - tag: vendor
+      value: Fortinet
+    vendor:
+      name: Community
+      version: 7.4-0.1.0
+    valuemaps:
+    - uuid: 87d6a982412e42959dfd17fd425796c2
+      name: FRU class
+      mappings:
+      - value: '6'
+        newvalue: Power supply
+      - value: '7'
+        newvalue: Fan
+    - uuid: 3b34f98ad3804490adb5ca8c16ab79fc
+      name: FRU state
+      mappings:
+      - value: '1'
+        newvalue: Unknown
+      - value: '2'
+        newvalue: Disabled
+      - value: '3'
+        newvalue: Enabled
+      - value: '4'
+        newvalue: Testing
+    macros:
+    - macro: '{$FSW.HARDWARE.MIN}'
+      value: '1'
+      description: Minimum expected complete hardware rows before filters.
+    discovery_rules:
+    - uuid: 5ac77ca08d414d86a9b101a5e34aa310
+      name: Hardware index discovery
+      type: DEPENDENT
+      key: fsw.hardware.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fsw.hardware.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.47.1.1.1.1.5
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.131.1.1.1.3
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 2; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok && (+r['{#C0}']===6 || +r['{#C0}']===7)) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}']}); }
+          }
+          return JSON.stringify(rows);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: d4fc4ced1bb64032bc4a1a0448592bcd
+        name: Hardware index {#SNMPINDEX} • Class
+        type: DEPENDENT
+        key: fsw.hardware.class[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fsw.hardware.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.47.1.1.1.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: hardware
+        - tag: index
+          value: '{#SNMPINDEX}'
+        valuemap:
+          name: FRU class
+      - uuid: 381b713a04474a7a9c1d7a3e4a0a22b1
+        name: Hardware index {#SNMPINDEX} • Operational state
+        type: DEPENDENT
+        key: fsw.hardware.oper[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fsw.hardware.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.131.1.1.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: hardware
+        - tag: index
+          value: '{#SNMPINDEX}'
+        valuemap:
+          name: FRU state
+      trigger_prototypes:
+      - uuid: 7f02acad2e964c90ab1708912dc50c14
+        name: Disabled fan or PSU at hardware index {#SNMPINDEX}
+        expression: count(/FortiSwitch hardware by SNMP/fsw.hardware.oper[{#SNMPINDEX}],#2,"eq",2)=2 and nodata(/FortiSwitch hardware by SNMP/fsw.hardware.oper[{#SNMPINDEX}],5m)=0
+        priority: WARNING
+  - uuid: 2c753e0b64e047a7bee842739836c5a5
+    template: FortiSwitch spanning tree by SNMP
+    name: FortiSwitch spanning tree by SNMP
+    description: Optional BRIDGE-MIB common spanning tree. The bridge port index is independent of ifIndex. This is not a per-instance MSTP view.
+    groups:
+    - name: Templates/Network devices/Fortinet SNMP
+    items:
+    - uuid: 4301e5cb144a496a98614bd750a3865f
+      name: STP bridge port raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.17.2.15.1.3]
+      key: fsw.stp.walk
+      delay: 2m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: 1ce8ceccc58a4520bf14024c3d981e18
+      name: STP bridge port complete rows
+      type: DEPENDENT
+      key: fsw.stp.rows
+      history: 14d
+      master_item:
+        key: fsw.stp.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.17.2.15.1.3
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 1; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}']}); }
+          }
+          return rows.length;
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: 92523ad169014e11ba5bca2f7d302c42
+        name: STP bridge port data missing or below expected count
+        expression: nodata(/FortiSwitch spanning tree by SNMP/fsw.stp.rows,12m)=1 or (count(/FortiSwitch spanning tree by SNMP/fsw.stp.rows,#2)=2 and
+          max(/FortiSwitch spanning tree by SNMP/fsw.stp.rows,#2)<{$FSW.STP.MIN})
+        priority: WARNING
+    tags:
+    - tag: class
+      value: network
+    - tag: vendor
+      value: Fortinet
+    vendor:
+      name: Community
+      version: 7.4-0.1.0
+    valuemaps:
+    - uuid: f7786f70ac984c47a55ba126f69bb9d2
+      name: STP state
+      mappings:
+      - value: '1'
+        newvalue: Disabled
+      - value: '2'
+        newvalue: Blocking
+      - value: '3'
+        newvalue: Listening
+      - value: '4'
+        newvalue: Learning
+      - value: '5'
+        newvalue: Forwarding
+      - value: '6'
+        newvalue: Broken
+    macros:
+    - macro: '{$FSW.STP.MIN}'
+      value: '1'
+      description: Minimum expected complete stp rows before filters.
+    discovery_rules:
+    - uuid: 0f37817f58a34d8aa18fc7f89aae6cd8
+      name: STP bridge port discovery
+      type: DEPENDENT
+      key: fsw.stp.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fsw.stp.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.17.2.15.1.3
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 1; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}']}); }
+          }
+          return JSON.stringify(rows);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: f3e11bbeacb64b64bc7297eb5b918924
+        name: STP bridge port {#SNMPINDEX} • State
+        type: DEPENDENT
+        key: fsw.stp.state[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fsw.stp.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.17.2.15.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: stp
+        - tag: index
+          value: '{#SNMPINDEX}'
+        valuemap:
+          name: STP state
+      trigger_prototypes:
+      - uuid: edef2ce8eb3b4709847cfe0a76c42c52
+        name: Broken spanning tree port {#SNMPINDEX}
+        expression: count(/FortiSwitch spanning tree by SNMP/fsw.stp.state[{#SNMPINDEX}],#2,"eq",6)=2 and nodata(/FortiSwitch spanning tree by SNMP/fsw.stp.state[{#SNMPINDEX}],5m)=0
+        priority: WARNING
+  - uuid: 7a06909dd7ef43d2947dadbe06aecc12
+    template: FortiSwitch VLANs by SNMP
+    name: FortiSwitch VLANs by SNMP
+    description: Optional Q-BRIDGE-MIB static VLAN rows indexed by VLAN ID. Verify static names are exposed.
+    groups:
+    - name: Templates/Network devices/Fortinet SNMP
+    items:
+    - uuid: da3c1ceeabbd4688b907af2e057baed8
+      name: Static VLAN raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.17.7.1.4.3.1.1]
+      key: fsw.vlan.walk
+      delay: 5m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: 9ad4ce967cb74857894d09741575bb67
+      name: Static VLAN complete rows
+      type: DEPENDENT
+      key: fsw.vlan.rows
+      history: 14d
+      master_item:
+        key: fsw.vlan.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.17.7.1.4.3.1.1
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 1; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}']}); }
+          }
+          return rows.length;
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: 2297a94a148147d5b78e5a85d4fe347e
+        name: Static VLAN data missing or below expected count
+        expression: nodata(/FortiSwitch VLANs by SNMP/fsw.vlan.rows,12m)=1 or (count(/FortiSwitch VLANs by SNMP/fsw.vlan.rows,#2)=2 and max(/FortiSwitch
+          VLANs by SNMP/fsw.vlan.rows,#2)<{$FSW.VLAN.MIN})
+        priority: WARNING
+    tags:
+    - tag: class
+      value: network
+    - tag: vendor
+      value: Fortinet
+    vendor:
+      name: Community
+      version: 7.4-0.1.0
+    macros:
+    - macro: '{$FSW.VLAN.MIN}'
+      value: '1'
+      description: Minimum expected complete vlan rows before filters.
+    discovery_rules:
+    - uuid: de764d1999a9470b9283207a0203bd4f
+      name: Static VLAN discovery
+      type: DEPENDENT
+      key: fsw.vlan.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fsw.vlan.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.17.7.1.4.3.1.1
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 1; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}']}); }
+          }
+          return JSON.stringify(rows);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: 39fc0930e5b94fe6ae3867051d97a8d6
+        name: Static VLAN {#SNMPINDEX} • Name
+        type: DEPENDENT
+        key: fsw.vlan.name[{#SNMPINDEX}]
+        history: 14d
+        value_type: CHAR
+        master_item:
+          key: fsw.vlan.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.17.7.1.4.3.1.1.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: vlan
+        - tag: index
+          value: '{#SNMPINDEX}'
+        trends: '0'
+  graphs:
+  - uuid: a82d68f2ad70479eb5dc3de64e795ff9
+    name: FortiSwitch CPU and memory utilization
+    graph_items:
+    - sortorder: '0'
+      color: 1976D2
+      item:
+        host: FortiSwitch by SNMP
+        key: fsw.cpu
+    - sortorder: '1'
+      color: 00896B
+      item:
+        host: FortiSwitch by SNMP
+        key: fsw.mem.percent
+  - uuid: 2730ea28ecd2488ab3f9354675dca2e2
+    name: FortiSwitch complete interface rows
+    graph_items:
+    - sortorder: '0'
+      color: 1976D2
+      item:
+        host: FortiSwitch by SNMP
+        key: fsw.state.rows
+    - sortorder: '1'
+      color: 00896B
+      item:
+        host: FortiSwitch by SNMP
+        key: fsw.traffic.rows
+    - sortorder: '2'
+      color: CE6836
+      item:
+        host: FortiSwitch by SNMP
+        key: fsw.quality.rows
