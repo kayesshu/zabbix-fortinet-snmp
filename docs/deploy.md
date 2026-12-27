@@ -31,9 +31,15 @@ A readable detection table can contain placeholder rows. The probe recognizes FS
 - `verifyDetectionStates` indicates an unexpected detection code or format. Review the agent and MIB before relying on this reading.
 - A readable budget and all ports disabled can coexist. This does not indicate a fault. A sensor type of 1 means Other. Keep its raw value without assuming degrees or RPM.
 
+## Upgrade from 0.2.0
+
+Version 1.0.0 promotes the field-tested single template. The only YAML change is the vendor version string, now `7.4-1.0.0`. Zabbix export format stays at `7.4`. Existing 0.2.0 installations can keep polling without any changes.
+
+To display the new version, export your current template as a backup. Under **Data collection → Templates → Import**, select the 1.0.0 YAML and enable **Update existing** for templates. Keep **Delete missing** off. Review the diff for local customizations before applying. Keep the existing host links and macros. Check the version and confirm current readings in **Monitoring → Latest data**.
+
 ## Upgrade from 0.1.0
 
-The retained template is **FortiSwitch by SNMP**. Its UUID and original core keys are unchanged. The six old add-ons are separate objects in Zabbix. Importing 0.2.0 does not delete them.
+The retained template is **FortiSwitch by SNMP**. Its UUID and original core keys are unchanged. The six old add-ons are separate objects in Zabbix. Importing the consolidated template does not delete them.
 
 1. Export your existing templates and host settings. Inspect the old add-ons for host and template links. Optionally run `mysql --table --database=zabbix < tools/check-upgrade.sql` with read access. Check **all_links** for the six add-ons. The retained core may already be linked.
 2. **If an old add-on is linked**, first check for overlapping `fsw.*` keys. Do not update the linked core on a host that also inherits these keys. Preserve history and test the migration on a separate host. Plain unlink retains local objects that can collide with the new definitions. Unlink and clear can delete history. The automatic import path was tested with unused add-ons only.

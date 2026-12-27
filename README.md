@@ -1,15 +1,15 @@
 # FortiSwitch by SNMP for Zabbix 7.4
 
-**0.2.0 · Community preview** · [Deployment guide](docs/deploy.md) · [MIB reference](docs/mibs.md) · [Test results](docs/testing.md)
+**1.0.0 · Stable** · [Deployment guide](docs/deploy.md) · [MIB reference](docs/mibs.md) · [Test results](docs/testing.md)
 
-Monitor a directly reachable FortiSwitch with native Zabbix SNMP checks. Import one YAML file and link **FortiSwitch by SNMP** once. It contains every trigger, discovery rule, graph and dashboard. [Upgrading from 0.1.0?](docs/deploy.md#upgrade-from-010)
+Monitor a directly reachable FortiSwitch with native Zabbix SNMP checks. Import one YAML file and link **FortiSwitch by SNMP** once. It contains every trigger, discovery rule, graph and dashboard. [Upgrading from 0.2.0?](docs/deploy.md#upgrade-from-020) · [Upgrading from 0.1.0?](docs/deploy.md#upgrade-from-010)
 
 ## Downloads
 
 | Version | Zabbix import | Repository with tools and docs |
 |---|---|---|
 | Latest on `main` | [fortiswitch.yaml](https://raw.githubusercontent.com/kayesshu/zabbix-fortinet-snmp/main/templates/fortiswitch.yaml) | [Download ZIP](https://github.com/kayesshu/zabbix-fortinet-snmp/archive/refs/heads/main.zip) |
-| [v0.2.0 preview](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/tag/v0.2.0) | [fortiswitch.yaml](https://raw.githubusercontent.com/kayesshu/zabbix-fortinet-snmp/v0.2.0/templates/fortiswitch.yaml) | [Download ZIP](https://github.com/kayesshu/zabbix-fortinet-snmp/archive/refs/tags/v0.2.0.zip) |
+| [v1.0.0 stable](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/tag/v1.0.0) | [fortiswitch.yaml](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/v1.0.0/fortiswitch.yaml) | [Download ZIP](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/v1.0.0/zabbix-fortinet-snmp-1.0.0.zip) |
 
 The `main` links follow new commits. The versioned links stay on that release. Import only `templates/fortiswitch.yaml` into Zabbix.
 
@@ -47,7 +47,7 @@ The YAML uses numeric OIDs. Production polling requires no Python, shell scripts
 
 ## Validation status
 
-Targeting FortiSwitchOS 7.x. Imported, reimported, linked and exercised against **Zabbix 7.4.14** and a loopback SNMPv2c simulator. Physical switch acceptance remains open. See [test details](docs/testing.md) for what was measured. Exact firmware, model and SNMP views affect availability. Direct polling of the switch is required. FortiGate controller tables use different indexes and OIDs.
+Targeting FortiSwitchOS 7.x. Imported, reimported, linked and exercised against **Zabbix 7.4.14** and a loopback SNMPv2c simulator. The single template passed operator acceptance on three physical switches using SNMPv2c. See [test details](docs/testing.md) for what was measured. Exact firmware, model and SNMP views affect availability. Direct polling of the switch is required. FortiGate controller tables use different indexes and OIDs.
 
 Only FortiSwitch is covered in this release. Contributions should include a model, firmware, Zabbix version and a sanitized capability report. Keep credentials, raw walks, addresses, device serials, real interface labels, configuration exports and proprietary MIB files out of issues and commits.
 

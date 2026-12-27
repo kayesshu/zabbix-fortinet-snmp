@@ -1,5 +1,11 @@
 # Testing the FortiSwitch template
 
+## Field acceptance for 1.0.0
+
+The operator approved the single template on three directly polled switches with SNMPv2c and Zabbix 7.4.14. The deployment covered the 110G PoE, 124F and 124F PoE models. The operator reported no template errors in the Zabbix UI or server log. This is a field report for these devices. Validate other firmware, models and SNMP views separately.
+
+The 1.0.0 YAML differs from 0.2.0 only in the template vendor version. The lab results below describe the same monitoring logic.
+
 ## What was measured for 0.2.0
 
 A clean Zabbix 7.4.14 PostgreSQL lab imported and reimported the YAML through the Zabbix frontend configuration importer. The server polled a synthetic SNMPv2c agent on loopback with max repetitions 5. Every host linked just **FortiSwitch by SNMP**. The same template was also imported twice over a 0.1.0 installation with the six old add-ons unused. In a separate upgrade with the core linked to a host, the host retained its link and the same `fsw.uptime` item ID after the update and removal of the unused add-ons.

@@ -1,0 +1,52 @@
+name: Publish FortiSwitch 1.0.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/fortiswitch-1.0.0.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.repository == 'kayesshu/zabbix-fortinet-snmp' && github.event.before == '2bb4cacafb7b33ada15a087e4a93b796c3108625'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Confirm the approved template differs only in the vendor version
+        run: |
+          git show HEAD^:templates/fortiswitch.yaml | sed 's/^      version: 7\.4-0\.2\.0$/      version: 7.4-1.0.0/' | cmp - templates/fortiswitch.yaml
+          grep -Fx '      version: 7.4-1.0.0' templates/fortiswitch.yaml
+      - name: Run template and PoE checks
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          python -m pip install -r tests/requirements.txt
+          python -m unittest discover -s tests -v
+  publish:
+    needs: verify
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Package the exact tested commit
+        run: |
+          git archive --format=zip --prefix=zabbix-fortinet-snmp-1.0.0/ -o zabbix-fortinet-snmp-1.0.0.zip "$GITHUB_SHA"
+          unzip -t zabbix-fortinet-snmp-1.0.0.zip
+          cp templates/fortiswitch.yaml .
+          sha256sum fortiswitch.yaml zabbix-fortinet-snmp-1.0.0.zip > SHA256SUMS
+      - name: Publish stable release and downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v1.0.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "FortiSwitch by SNMP for Zabbix 7.4 · v1.0.0" \
+            --notes-file docs/releases/1.0.0.md fortiswitch.yaml zabbix-fortinet-snmp-1.0.0.zip SHA256SUMS

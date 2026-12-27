@@ -741,7 +741,7 @@ zabbix_export:
       value: Fortinet
     vendor:
       name: Community
-      version: 7.4-0.2.0
+      version: 7.4-1.0.0
     macros:
     - macro: '{$FSW.IF.MATCHES}'
       value: ^.+$
