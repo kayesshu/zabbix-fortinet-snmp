@@ -105,9 +105,20 @@ class GateTests(unittest.TestCase):
         key = "fgVWLHealthCheckLinkBandwidthIn"
         audit = fg.audit_mibs(core, gate)
         self.assertEqual(audit["changedSyntax"][key], {"local": "Gauge32", "reference": "Counter32"})
-        self.assertTrue(fg.can_walk(key, audit["differences"]))
-        self.assertFalse(fg.can_walk(key, {key: "oidMismatch"}))
-        self.assertFalse(fg.can_walk("fgSysCpuUsage", {"fgSysCpuUsage": "syntaxMismatch"}))
+        self.assertNotIn(key, audit["differences"])
+        other = fg.audit_mibs(core, gate.replace("Gauge32", "DisplayString"))
+        self.assertEqual(other["differences"][key], "syntaxMismatch")
+        moved = fg.audit_mibs(core, gate.replace("fgEntry 11", "fgEntry 12"))
+        self.assertEqual(moved["differences"][key], "oidMismatch")
+
+    def test_sdwan_unavailable_is_distinct(self):
+        data = {n: {str(i): "1" for i in range(4)} for g in ("sdwan", "sdwanQuality")
+                for n in fg.GROUPS[g]}
+        data["fgVWLHealthCheckLinkState"] = {str(i): str(i) for i in range(4)}
+        result = fg.summarize_sdwan(data, "4")
+        self.assertEqual([result[k] for k in ("alive", "dead", "unavailable", "unknownState")],
+                         [1, 1, 1, 1])
+        self.assertFalse(result["allLinksCovered"])
 
     def test_v1_counter64_omitted(self):
         def answer(a, oids, bulk=False):

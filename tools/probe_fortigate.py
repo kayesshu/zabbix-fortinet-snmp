@@ -233,7 +233,9 @@ def audit_mibs(core, gate):
         elif "1.3.6.1.4.1." + ".".join(arcs) != oid:
             differences[key] = "oidMismatch"
         elif syntax.get(key) != kind:
-            differences[key] = "syntaxMismatch"
+            # Newer FortiOS MIBs represent available kbps as a gauge.
+            if key not in GROUPS["sdwanBandwidth"] or syntax.get(key) != "Gauge32":
+                differences[key] = "syntaxMismatch"
             # Only emit known type tokens, even if a local MIB contains unusual text.
             known = {"Counter32", "Counter64", "Gauge32", "Gauge64", "Unsigned32",
                      "Integer32", "INTEGER", "DisplayString", "OCTET", "CounterBasedGauge64",
@@ -242,13 +244,6 @@ def audit_mibs(core, gate):
             changed[key] = {"reference": kind, "local": observed if observed in known else "other"}
     return {"lastUpdated": revisions, "checked": len(VENDOR), "differences": differences,
             "changedSyntax": changed}
-
-
-def can_walk(name, differences):
-    # These two columns can change numeric representation without moving.
-    # Record only observed wire types and coverage. Never infer units or a rate.
-    return (name not in differences or
-            (name in GROUPS["sdwanBandwidth"] and differences[name] == "syntaxMismatch"))
 
 
 def plain(raw):
@@ -277,7 +272,7 @@ def summarize_sdwan(data, count):
     names = GROUPS["sdwan"]
     states = {k: plain(v) for k, v in data[names[3]].items()}
     common = set.intersection(*(set(data[n]) for n in names))
-    valid = {k for k in common if states[k] in ("0", "1")
+    valid = {k for k in common if states[k] in ("0", "1", "2")
              and re.fullmatch(r"[1-9]\d{0,2}", plain(data[names[1]][k]))
              and int(plain(data[names[1]][k])) <= 255}
     quality = set(valid)
@@ -290,8 +285,9 @@ def summarize_sdwan(data, count):
     expected = int(count) if re.fullmatch(r"\d{1,9}", count) else None
     return {
         "advertisedRows": expected, "usableLinks": len(valid),
-        "alive": len(alive), "dead": len(valid - alive),
-        "unknownState": sum(v not in ("0", "1") for v in states.values()),
+        "alive": len(alive), "dead": sum(states[k] == "1" for k in valid),
+        "unavailable": sum(states[k] == "2" for k in valid),
+        "unknownState": sum(v not in ("0", "1", "2") for v in states.values()),
         "distinctChecks": len({plain(data[names[0]][k]) for k in valid}),
         "distinctMembers": len({plain(data[names[1]][k]) for k in valid}),
         "qualityFormats": formats, "usableQualityRows": len(quality),
@@ -354,11 +350,9 @@ def inventory(a):
             if name in columns:
                 continue
             root = STANDARD[name] if name in STANDARD else VENDOR[name][0]
-            if not can_walk(name, differences):
+            if name in differences:
                 status, rows = "mibMismatch", {}
-            elif legacy and name in VENDOR and (
-                VENDOR[name][1] == "Counter64" or name in differences
-            ):
+            elif legacy and name in VENDOR and VENDOR[name][1] == "Counter64":
                 status, rows = "requiresV2OrV3", {}
             else:
                 status, rows = read(a, [root], bulk=True)
