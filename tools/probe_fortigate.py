@@ -1,0 +1,382 @@
+#!/usr/bin/env python3
+"""FortiGate direct SNMP inventory. Outputs only statuses, counts and format checks."""
+
+import argparse
+import datetime
+import getpass
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import warnings
+
+U = "1.3.6.1.2.1.1.3.0"
+ID = "1.3.6.1.2.1.1.2.0"
+# Base OIDs, without the .0 scalar instance. No OID comes from user-supplied files.
+VENDOR = {
+    "fgt90g": ("1.3.6.1.4.1.12356.101.1.942", "-"),
+    "fnSysSerial": ("1.3.6.1.4.1.12356.100.1.1.1", "DisplayString"),
+    "fgSysVersion": ("1.3.6.1.4.1.12356.101.4.1.1", "DisplayString"),
+    "fgSysCpuUsage": ("1.3.6.1.4.1.12356.101.4.1.3", "Gauge32"),
+    "fgSysMemUsage": ("1.3.6.1.4.1.12356.101.4.1.4", "Gauge32"),
+    "fgSysMemCapacity": ("1.3.6.1.4.1.12356.101.4.1.5", "Gauge32"),
+    "fgSysSesCount": ("1.3.6.1.4.1.12356.101.4.1.8", "Gauge32"),
+    "fgSysSesRate1": ("1.3.6.1.4.1.12356.101.4.1.11", "Gauge32"),
+    "fgSysSesRate10": ("1.3.6.1.4.1.12356.101.4.1.12", "Gauge32"),
+    "fgSysSes6Count": ("1.3.6.1.4.1.12356.101.4.1.15", "Gauge32"),
+    "fgSysUpTime": ("1.3.6.1.4.1.12356.101.4.1.20", "Counter64"),
+    "fgSysDiskUsage": ("1.3.6.1.4.1.12356.101.4.1.6", "Gauge32"),
+    "fgSysDiskCapacity": ("1.3.6.1.4.1.12356.101.4.1.7", "Gauge32"),
+    "fgSysNpuSesCount": ("1.3.6.1.4.1.12356.101.4.1.24", "Gauge32"),
+    "fgHwSensorCount": ("1.3.6.1.4.1.12356.101.4.3.1", "Integer32"),
+    "fgVpnTunnelUpCount": ("1.3.6.1.4.1.12356.101.12.1.1", "Integer32"),
+    "fgVWLHealthCheckLinkNumber": ("1.3.6.1.4.1.12356.101.4.9.1", "Integer32"),
+    "fgLicContractCount": ("1.3.6.1.4.1.12356.101.4.6.3.1.1", "Integer32"),
+    "fgVWLHealthCheckLinkName": ("1.3.6.1.4.1.12356.101.4.9.2.1.2", "DisplayString"),
+    "fgVWLHealthCheckLinkSeq": ("1.3.6.1.4.1.12356.101.4.9.2.1.3", "Gauge32"),
+    "fgVWLHealthCheckLinkIfName": ("1.3.6.1.4.1.12356.101.4.9.2.1.14", "DisplayString"),
+    "fgVWLHealthCheckLinkState": ("1.3.6.1.4.1.12356.101.4.9.2.1.4", "INTEGER"),
+    "fgVWLHealthCheckLinkLatency": ("1.3.6.1.4.1.12356.101.4.9.2.1.5", "DisplayString"),
+    "fgVWLHealthCheckLinkJitter": ("1.3.6.1.4.1.12356.101.4.9.2.1.6", "DisplayString"),
+    "fgVWLHealthCheckLinkPacketLoss": ("1.3.6.1.4.1.12356.101.4.9.2.1.9", "DisplayString"),
+    "fgVWLHealthCheckLinkPacketSend": ("1.3.6.1.4.1.12356.101.4.9.2.1.7", "Counter64"),
+    "fgVWLHealthCheckLinkPacketRecv": ("1.3.6.1.4.1.12356.101.4.9.2.1.8", "Counter64"),
+    "fgVWLHealthCheckLinkBandwidthIn": ("1.3.6.1.4.1.12356.101.4.9.2.1.11", "Counter32"),
+    "fgVWLHealthCheckLinkBandwidthOut": ("1.3.6.1.4.1.12356.101.4.9.2.1.12", "Counter32"),
+    "fgHwSensorEntName": ("1.3.6.1.4.1.12356.101.4.3.2.1.2", "DisplayString"),
+    "fgHwSensorEntValue": ("1.3.6.1.4.1.12356.101.4.3.2.1.3", "DisplayString"),
+    "fgHwSensorEntAlarmStatus": ("1.3.6.1.4.1.12356.101.4.3.2.1.4", "INTEGER"),
+    "fgVpnTunEntPhase1Name": ("1.3.6.1.4.1.12356.101.12.2.2.1.2", "DisplayString"),
+    "fgVpnTunEntPhase2Name": ("1.3.6.1.4.1.12356.101.12.2.2.1.3", "DisplayString"),
+    "fgVpnTunEntStatus": ("1.3.6.1.4.1.12356.101.12.2.2.1.20", "INTEGER"),
+    "fgVpnTunEntInOctets": ("1.3.6.1.4.1.12356.101.12.2.2.1.18", "Counter64"),
+    "fgVpnTunEntOutOctets": ("1.3.6.1.4.1.12356.101.12.2.2.1.19", "Counter64"),
+    "fgLicContractDesc": ("1.3.6.1.4.1.12356.101.4.6.3.1.2.1.1", "DisplayString"),
+    "fgLicContractExpiry": ("1.3.6.1.4.1.12356.101.4.6.3.1.2.1.2", "DisplayString"),
+    "fgAvVirusDetected": ("1.3.6.1.4.1.12356.101.8.2.1.1.1", "Counter32"),
+    "fgAvVirusBlocked": ("1.3.6.1.4.1.12356.101.8.2.1.1.2", "Counter32"),
+    "fgIpsIntrusionsDetected": ("1.3.6.1.4.1.12356.101.9.2.1.1.1", "Counter32"),
+    "fgIpsIntrusionsBlocked": ("1.3.6.1.4.1.12356.101.9.2.1.1.2", "Counter32"),
+}
+SCALARS = (
+    "fnSysSerial",
+    "fgSysVersion",
+    "fgSysCpuUsage",
+    "fgSysMemUsage",
+    "fgSysMemCapacity",
+    "fgSysSesCount",
+    "fgSysSesRate1",
+    "fgSysSesRate10",
+    "fgSysSes6Count",
+    "fgSysUpTime",
+    "fgSysDiskUsage",
+    "fgSysDiskCapacity",
+    "fgSysNpuSesCount",
+    "fgHwSensorCount",
+    "fgVpnTunnelUpCount",
+    "fgVWLHealthCheckLinkNumber",
+    "fgLicContractCount",
+)
+STANDARD = {
+    "ifName": "1.3.6.1.2.1.31.1.1.1.1",
+    "ifAdminStatus": "1.3.6.1.2.1.2.2.1.7",
+    "ifOperStatus": "1.3.6.1.2.1.2.2.1.8",
+    "ifHCInOctets": "1.3.6.1.2.1.31.1.1.1.6",
+    "ifHCOutOctets": "1.3.6.1.2.1.31.1.1.1.10",
+    "ifHighSpeed": "1.3.6.1.2.1.31.1.1.1.15",
+    "ifInErrors": "1.3.6.1.2.1.2.2.1.14",
+    "ifOutErrors": "1.3.6.1.2.1.2.2.1.20",
+    "ifInDiscards": "1.3.6.1.2.1.2.2.1.13",
+    "ifOutDiscards": "1.3.6.1.2.1.2.2.1.19",
+}
+GROUPS = {
+    "state": ["ifName", "ifAdminStatus", "ifOperStatus"],
+    "traffic": ["ifName", "ifHCInOctets", "ifHCOutOctets", "ifHighSpeed"],
+    "quality": ["ifName", "ifInErrors", "ifOutErrors", "ifInDiscards", "ifOutDiscards"],
+    "sdwan": ["fgVWLHealthCheckLinkName", "fgVWLHealthCheckLinkSeq", "fgVWLHealthCheckLinkIfName", "fgVWLHealthCheckLinkState"],
+    "sdwanQuality": ["fgVWLHealthCheckLinkLatency", "fgVWLHealthCheckLinkJitter", "fgVWLHealthCheckLinkPacketLoss"],
+    "sdwanPackets": ["fgVWLHealthCheckLinkPacketSend", "fgVWLHealthCheckLinkPacketRecv"],
+    "sdwanBandwidth": ["fgVWLHealthCheckLinkBandwidthIn", "fgVWLHealthCheckLinkBandwidthOut"],
+    "sensors": ["fgHwSensorEntName", "fgHwSensorEntValue", "fgHwSensorEntAlarmStatus"],
+    "ipsec": ["fgVpnTunEntPhase1Name", "fgVpnTunEntPhase2Name", "fgVpnTunEntStatus", "fgVpnTunEntInOctets", "fgVpnTunEntOutOctets"],
+    "contracts": ["fgLicContractDesc", "fgLicContractExpiry"],
+    "antivirus": ["fgAvVirusDetected", "fgAvVirusBlocked"],
+    "ips": ["fgIpsIntrusionsDetected", "fgIpsIntrusionsBlocked"],
+}
+FORMAT = re.compile(r"^\.?([0-9.]+)\s+=\s*(.*)$")
+ERRORS = [
+    ("nosuchname", "noSuchName"),
+    ("no such instance", "noSuchInstance"),
+    ("no such object", "noSuchObject"),
+    ("no more variables", "endOfMibView"),
+    ("timeout", "timeout"),
+    ("notimewindow", "timeWindow"),
+    ("time window", "timeWindow"),
+    ("unknown user", "user"),
+    ("authentication failure", "auth"),
+    ("authorizationerror", "denied"),
+    ("too big", "tooBig"),
+    ("toobig", "tooBig"),
+    ("no community", "missingCommunity"),
+    ("no securityname", "missingUser"),
+    ("oid not increasing", "nonIncreasingOID"),
+]
+
+
+def utc():
+    return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+
+
+def read(a, oids, bulk=False):
+    args = ["snmpbulkwalk", "-Cr" + str(a.repetitions)] if bulk else ["snmpget", "-Cf"]
+    query = oids
+    args += ["-v", a.version, "-On", "-Oe", "-Ot", "-t", str(a.timeout), "-r", str(a.retries)]
+    if a.version == "3":
+        args += ["-l", "authPriv"]
+    args += [a.target] + ["." + oid for oid in query]
+    try:
+        wait = a.timeout * (a.retries + 1)
+        result = subprocess.run(
+            args,
+            capture_output=True,
+            timeout=max(30, wait * 3 + 2) if bulk else wait + 6,
+            env=a.client_env,
+            text=True,
+            errors="replace",
+        )
+    except subprocess.TimeoutExpired:
+        return "processTimeout", {}
+    except OSError:
+        return "clientError", {}
+    values = {}
+    error = None
+    for line in result.stdout.splitlines():
+        match = FORMAT.match(line)
+        if not match:
+            continue
+        oid, value = match.groups()
+        if (bulk and not (oid == oids[0] or oid.startswith(oids[0] + "."))) or (
+            not bulk and oid not in oids
+        ):
+            return "unexpectedOID", {}
+        if bulk and values and value.lower().startswith("no more variables"):
+            # A completed walk may end with endOfMibView on its final row.
+            continue
+        if value.lower().startswith(("no such", "no more variables")):
+            error = next(
+                (name for pattern, name in ERRORS if pattern in value.lower()), "exception"
+            )
+            continue
+        if not value.strip() or value.strip() in ('""', 'STRING: ""', "STRING:"):
+            if not bulk:
+                error = "emptyValue"
+            continue
+        if bulk and oid == oids[0]:
+            return "noRows", {}
+        if oid in values:
+            return "duplicateOID", {}
+        values[oid] = value
+    if result.returncode or error or not values:
+        text = (result.stdout + "\n" + result.stderr).lower()
+        reason = error or next(
+            (name for pattern, name in ERRORS if pattern in text),
+            "clientOrAgentError" if result.returncode else "noRows",
+        )
+        return reason, values
+    if not bulk and set(values) != set(oids):
+        return "incomplete", values
+    return "ok", values
+
+
+def audit_mibs(core, gate):
+    """Check selected simple parent/arc definitions, never interpret MIB text as code."""
+    parents, syntax, revisions = {}, {}, {}
+    for module, raw in (("CORE", core), ("FORTIGATE", gate)):
+        raw = re.sub(r"--[^\n]*", "", raw)
+        if not re.search(r"(?m)^\s*FORTINET-" + module + r"-MIB\s+DEFINITIONS\b", raw):
+            raise ValueError("wrong module")
+        stamp = re.search(r'LAST-UPDATED\s+"(\d{10,12}Z)"', raw)
+        revisions[module] = stamp[1] if stamp else None
+        # Fortinet modules use a single named parent and a numeric last arc.
+        for m in re.finditer(
+            r"(?m)^([a-z]\w*)[ \t]+(?:OBJECT IDENTIFIER|OBJECT-TYPE|MODULE-IDENTITY)\b"
+            r"((?:(?!::=)[\s\S])*?)::=\s*\{\s*(\w+)\s+(\d+)\s*\}", raw
+        ):
+            parents[m[1]] = (m[3], m[4])
+            kind = re.search(r"\bSYNTAX\s+([\w-]+)", m[2])
+            syntax[m[1]] = kind[1] if kind else "-"
+    differences = {}
+    for key, (oid, kind) in VENDOR.items():
+        name, arcs = key, []
+        while name in parents and len(arcs) < 32:
+            name, arc = parents[name]
+            arcs.insert(0, arc)
+        if name != "enterprises":
+            differences[key] = "unresolved"
+        elif "1.3.6.1.4.1." + ".".join(arcs) != oid:
+            differences[key] = "oidMismatch"
+        elif syntax.get(key) != kind:
+            differences[key] = "syntaxMismatch"
+    return {"lastUpdated": revisions, "checked": len(VENDOR), "differences": differences}
+
+
+def plain(raw):
+    return raw.split(":", 1)[-1].strip().strip('"').strip()
+
+
+def wire_type(raw):
+    label = raw.partition(":")[0]
+    return label if label in ("INTEGER", "Gauge32", "Counter32", "Counter64",
+                              "STRING", "Hex-STRING", "Timeticks", "OID", "Unsigned32") else "other"
+
+
+def quality_format(raw, loss):
+    match = re.fullmatch(r"(\d+(?:\.\d+)?|\.\d+)\s*(%|ms)?", plain(raw), re.I)
+    if not match:
+        return "other"
+    suffix = (match[2] or "").lower()
+    if suffix and suffix != ("%" if loss else "ms"):
+        return "other"
+    if loss and float(match[1]) > 100:
+        return "outOfRange"
+    return "withUnit" if suffix else "numeric"
+
+
+def summarize_sdwan(data, count):
+    names = GROUPS["sdwan"]
+    states = {k: plain(v) for k, v in data[names[3]].items()}
+    common = set.intersection(*(set(data[n]) for n in names))
+    valid = {k for k in common if states[k] in ("0", "1")
+             and re.fullmatch(r"[1-9]\d{0,2}", plain(data[names[1]][k]))
+             and int(plain(data[names[1]][k])) <= 255}
+    quality = set(valid)
+    formats = {}
+    for n in GROUPS["sdwanQuality"]:
+        modes = {k: quality_format(v, n.endswith("PacketLoss")) for k, v in data[n].items()}
+        formats[n] = {m: list(modes.values()).count(m) for m in sorted(set(modes.values()))}
+        quality &= {k for k, mode in modes.items() if mode in ("numeric", "withUnit")}
+    alive = {k for k in valid if states[k] == "0"}
+    expected = int(count) if re.fullmatch(r"\d{1,9}", count) else None
+    return {
+        "advertisedRows": expected, "usableLinks": len(valid),
+        "alive": len(alive), "dead": len(valid - alive),
+        "unknownState": sum(v not in ("0", "1") for v in states.values()),
+        "distinctChecks": len({plain(data[names[0]][k]) for k in valid}),
+        "distinctMembers": len({plain(data[names[1]][k]) for k in valid}),
+        "qualityFormats": formats, "usableQualityRows": len(quality),
+        "aliveMissingQuality": len(alive - quality),
+        "allLinksCovered": bool(valid) and expected == len(valid)
+            and all(set(data[n]) == valid for n in names),
+    }
+
+
+def inventory(a):
+    report = {"utc": utc(), "version": a.version, "maxRepetitions": a.repetitions,
+              "mibAudit": a.audit, "scalars": {}, "groups": {}, "coreCandidate": False}
+    differences = a.audit["differences"] if a.audit else {}
+
+    def scalar(name, oid):
+        if name in differences:
+            report["scalars"][name] = "mibMismatch"
+            return ""
+        status, rows = read(a, [oid])
+        report["scalars"][name] = status
+        return plain(rows[oid]) if status == "ok" else ""
+
+    scalar("sysUpTime", U)
+    model = scalar("sysObjectID", ID).lstrip(".")
+    report["fg90g"] = model == VENDOR["fgt90g"][0]
+    if not model.startswith("1.3.6.1.4.1.12356.101."):
+        report["stop"] = "Cannot confirm FortiGate sysObjectID. Check the SNMP view and client profile."
+        return report
+    if not report["fg90g"] or "fgt90g" in differences:
+        report["stop"] = "Expected FG-90G model identifier could not be verified."
+        return report
+
+    values = {n: scalar(n, VENDOR[n][0] + ".0") for n in SCALARS}
+    report["firmwareMatches769"] = bool(re.search(r"(?<![\d.])7\.6\.9(?![\d.])", values["fgSysVersion"]))
+    capacity = values["fgSysDiskCapacity"]
+    report["diskCapacityPositive"] = bool(re.fullmatch(r"[1-9]\d*", capacity)) if capacity else None
+
+    data, columns = {}, {}
+    for group, names in GROUPS.items():
+        for name in names:
+            if name in columns:
+                continue
+            root = STANDARD[name] if name in STANDARD else VENDOR[name][0]
+            status, rows = ("mibMismatch", {}) if name in differences else read(a, [root], bulk=True)
+            data[name] = {k[len(root)+1:]: v for k, v in rows.items()} if status == "ok" else {}
+            columns[name] = [status, len(data[name]), sorted({wire_type(v) for v in data[name].values()})]
+        indexes = [set(data[n]) for n in names]
+        common = set.intersection(*indexes)
+        report["groups"][group] = {
+            "complete": len(common), "partial": len(set.union(*indexes) - common),
+            "columns": {n: columns[n] for n in names},
+        }
+    report["sdwan"] = summarize_sdwan(data, values["fgVWLHealthCheckLinkNumber"])
+    report["coreCandidate"] = (
+        all(report["scalars"][n] == "ok" for n in
+            ("sysUpTime", "fgSysVersion", "fgSysCpuUsage", "fgSysMemUsage", "fgSysSesCount"))
+        and all(report["groups"][g]["complete"] for g in ("state", "traffic", "quality"))
+        and all(columns[n][2] == ["Counter64"] for n in ("ifHCInOctets", "ifHCOutOctets"))
+    )
+    return report
+
+
+def probe(a):
+    result = inventory(a)
+    print(json.dumps(result, indent=2))
+    if "stop" in result:
+        return 2
+    return 0 if result["coreCandidate"] else 1
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("target", help="DNS name or IPv4 address with optional :port")
+    p.add_argument("--version", choices=["2c", "3"], default="2c")
+    p.add_argument("--ask-community", action="store_true", help="Prompt for the v2c read community")
+    p.add_argument("--repetitions", type=int, default=5, choices=range(1, 26))
+    p.add_argument("--timeout", type=int, default=3, choices=range(1, 11))
+    p.add_argument("--retries", type=int, default=1, choices=range(0, 4))
+    p.add_argument("--mibs", nargs=2, type=Path, metavar=("CORE", "GATE"),
+                   help="Compare the two local MIB files against the reference before polling")
+    a = p.parse_args()
+    a.audit = None
+    if a.mibs:
+        try:
+            a.audit = audit_mibs(*(path.read_text(encoding="utf-8-sig", errors="replace")
+                                   for path in a.mibs))
+        except (OSError, ValueError):
+            p.error("Cannot read CORE then FORTIGATE MIB. Check paths, module names and order.")
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*(?::[0-9]{1,5})?", a.target):
+        p.error("Enter one IPv4 address or host name.")
+    if ":" in a.target and not 1 <= int(a.target.split(":")[1]) <= 65535:
+        p.error("Invalid port.")
+    if a.ask_community and a.version != "2c":
+        p.error("Use a Net-SNMP authPriv profile for v3.")
+    if not all(shutil.which(x) for x in ["snmpget", "snmpbulkwalk"]):
+        p.error("Install Net-SNMP client utilities.")
+    a.client_env = dict(os.environ, LC_ALL="C", MIBS="")
+    if not a.ask_community:
+        return probe(a)
+    warnings.simplefilter("error", getpass.GetPassWarning)
+    try:
+        secret = getpass.getpass("SNMPv2c read community (hidden): ")
+    except (getpass.GetPassWarning, EOFError):
+        p.error("Use a private terminal or a Net-SNMP profile.")
+    if not re.fullmatch(r"[A-Za-z0-9_@.!%+~:/=-]+", secret):
+        p.error("Use a Net-SNMP profile for communities with special characters.")
+    with tempfile.TemporaryDirectory(prefix="fgt-") as directory:
+        path = Path(directory) / "snmp.conf"
+        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+            f.write("defCommunity " + secret + "\n")
+        a.client_env["SNMPCONFPATH"] = directory
+        return probe(a)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

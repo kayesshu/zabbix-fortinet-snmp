@@ -1,0 +1,45 @@
+name: Check FortiGate capability probe
+on:
+  push:
+    branches: [fortigate-probe, main]
+    paths:
+      - 'tools/probe_fortigate.py'
+      - 'tests/test_fortigate.py'
+      - '.github/workflows/fortigate-probe.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Net-SNMP and test dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y snmp
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -r tests/requirements.txt
+      - name: Check both probes and synthetic SNMPv2c traffic on loopback
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" -m unittest discover -s tests -v
+      - name: Check selected symbols in pinned public reference MIBs
+        run: |
+          base='https://raw.githubusercontent.com/librenms/librenms/d1de34b47716bb8b99ec95cbfe6701760dc53cf7/mibs/fortinet'
+          for m in CORE FORTIGATE
+          do
+            curl -fsSL --retry 3 "$base/FORTINET-$m-MIB" -o "$RUNNER_TEMP/$m"
+          done
+          test "$(git hash-object "$RUNNER_TEMP/CORE")" = 9c69cf495f63389a8238a5dd18205636517d4fc9
+          test "$(git hash-object "$RUNNER_TEMP/FORTIGATE")" = 88684e3d17cc0e3a775f17bab8112bf00340f6aa
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from tools.probe_fortigate import audit_mibs
+          result = audit_mibs(*((Path(os.environ["RUNNER_TEMP"]) / name).read_text()
+                                for name in ("CORE", "FORTIGATE")))
+          print(result)
+          assert not result["differences"]
+          PY

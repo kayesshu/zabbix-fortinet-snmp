@@ -1,0 +1,130 @@
+"""Offline checks plus an optional Net-SNMP loopback test. No production data."""
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+from types import SimpleNamespace
+
+import agent
+from agent import oid, v
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import probe_fortigate as fg
+
+base_rows = agent.data
+
+
+def fixture(elapsed, *args):
+    rows = {k: val for k, val in base_rows(elapsed, core=True).items()
+            if k[:6] == (1, 3, 6, 1, 2, 1)}
+    rows[oid(fg.ID)] = v.ObjectIdentifier(oid("1.3.6.1.4.1.12356.101.1.942"))
+    for name in fg.SCALARS:
+        val = v.Gauge32(42)
+        if name == "fgSysVersion":
+            val = v.OctetString("v7.6.9,build0000")
+        elif name == "fnSysSerial":
+            val = v.OctetString("PRIVATE_SERIAL")
+        elif name == "fgVWLHealthCheckLinkNumber":
+            val = v.Integer(2)
+        elif name == "fgSysDiskCapacity":
+            val = v.Gauge32(0)
+        rows[oid(fg.VENDOR[name][0] + ".0")] = val
+    for i, index in enumerate(("9", "40")):
+        fields = {"Name": v.OctetString("PRIVATE_CHECK"), "Seq": v.Gauge32(i+1),
+                  "IfName": v.OctetString("PRIVATE_IF" + index), "State": v.Integer(i),
+                  "Latency": v.OctetString("8.7 ms" if not i else "n/a"),
+                  "Jitter": v.OctetString("1.22"), "PacketLoss": v.OctetString("0.0%")}
+        for name, val in fields.items():
+            rows[oid("1.3.6.1.4.1.12356.101.4.9.2.1." + str(
+                {"Name": 2, "Seq": 3, "IfName": 14, "State": 4,
+                 "Latency": 5, "Jitter": 6, "PacketLoss": 9}[name]) + "." + index)] = val
+    return rows
+
+
+class GateTests(unittest.TestCase):
+    def test_reference(self):
+        self.assertEqual(len(fg.VENDOR), len(set(v[0] for v in fg.VENDOR.values())))
+        names = {name for group in fg.GROUPS.values() for name in group}
+        self.assertEqual(names | set(fg.SCALARS) | {"fgt90g"}, set(fg.VENDOR) | set(fg.STANDARD))
+        self.assertTrue(all(v[0].startswith("1.3.6.1.4.1.12356.") for v in fg.VENDOR.values()))
+
+    def test_mib_drift(self):
+        core = "FORTINET-CORE-MIB DEFINITIONS ::= BEGIN\nfortinet MODULE-IDENTITY ::= { enterprises 12356 }"
+        gate = ("FORTINET-FORTIGATE-MIB DEFINITIONS ::= BEGIN\n"
+                "fnFortiGateMib MODULE-IDENTITY ::= { fortinet 101 }\n"
+                "fgModel OBJECT IDENTIFIER ::= { fnFortiGateMib 1 }\n"
+                "fgt90g OBJECT IDENTIFIER ::= { fgModel 942 }\n")
+        self.assertNotIn("fgt90g", fg.audit_mibs(core, gate)["differences"])
+        changed = fg.audit_mibs(core, gate.replace("942", "943"))["differences"]
+        self.assertEqual(changed["fgt90g"], "oidMismatch")
+        self.assertEqual(changed["fgSysVersion"], "unresolved")
+        with self.assertRaises(ValueError):
+            fg.audit_mibs(gate, core)
+
+    def test_format(self):
+        for value in ("0", "7.4", ".82"):
+            self.assertEqual(fg.quality_format('STRING: "' + value + '"', False), "numeric")
+        for value in ("-1", "unknown", "nan", "1.2%", "123 sec"):
+            self.assertEqual(fg.quality_format(value, False), "other")
+        self.assertEqual(fg.quality_format("100.01%", True), "outOfRange")
+        self.assertEqual(fg.quality_format("100%", True), "withUnit")
+
+    def test_no_vendor_requests_for_wrong_device(self):
+        with patch.object(fg, "read", side_effect=[("timeout", {}), ("ok", {fg.ID: "OID: .1.3.6.1.2.1"})]) as call:
+            result = fg.inventory(SimpleNamespace(audit=None, version="2c", repetitions=5))
+        self.assertIn("stop", result)
+        self.assertEqual(call.call_count, 2)
+
+    def test_sparse_quality(self):
+        data = {n: {"7": "1"} for g in ("sdwan", "sdwanQuality") for n in fg.GROUPS[g]}
+        data["fgVWLHealthCheckLinkState"]["7"] = "0"
+        data["fgVWLHealthCheckLinkJitter"] = {"3": "0.5"}
+        status = fg.summarize_sdwan(data, "2")
+        self.assertEqual(status["aliveMissingQuality"], 1)
+        self.assertFalse(status["allLinksCovered"])
+
+    @unittest.skipUnless(shutil.which("snmpget") and shutil.which("snmpbulkwalk"), "Install Net-SNMP")
+    def test_net_snmp(self):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = str(sock.getsockname()[1])
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "snmp.conf").write_text("defCommunity fixture\n")
+            agent_process = subprocess.Popen([sys.executable, __file__, "--port", port])
+            try:
+                time.sleep(0.7)
+                result = subprocess.run(
+                    [sys.executable, str(ROOT / "tools/probe_fortigate.py"),
+                     "127.0.0.1:" + port, "--timeout", "1", "--retries", "0"],
+                    env=dict(os.environ, SNMPCONFPATH=d), capture_output=True, text=True, timeout=45)
+            finally:
+                agent_process.terminate()
+                agent_process.wait(timeout=5)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        out = json.loads(result.stdout)
+        self.assertTrue(out["fg90g"] and out["firmwareMatches769"])
+        self.assertFalse(out["diskCapacityPositive"])
+        self.assertEqual(out["groups"]["traffic"]["complete"], 5)
+        self.assertEqual(out["groups"]["sensors"]["complete"], 0)
+        sd = out["sdwan"]
+        self.assertEqual([sd["alive"], sd["dead"], sd["usableQualityRows"]], [1, 1, 1])
+        self.assertTrue(sd["allLinksCovered"])
+        self.assertEqual(sd["aliveMissingQuality"], 0)
+        for word in ("PRIVATE_", "127.0.0.1", "fixture", "port100", "8.7 ms"):
+            self.assertNotIn(word, result.stdout + result.stderr)
+
+
+if __name__ == "__main__":
+    if "--port" in sys.argv:
+        agent.data = fixture
+        agent.main()
+    else:
+        unittest.main()
