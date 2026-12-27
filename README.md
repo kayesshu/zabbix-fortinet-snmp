@@ -1,8 +1,25 @@
 # FortiSwitch by SNMP for Zabbix 7.4
 
-**0.2.0 · Community preview** · [Download YAML](https://raw.githubusercontent.com/kayesshu/zabbix-fortinet-snmp/main/templates/fortiswitch.yaml) · [Deployment guide](docs/deploy.md) · [MIB reference](docs/mibs.md) · [Test results](docs/testing.md)
+**0.2.0 · Community preview** · [Deployment guide](docs/deploy.md) · [MIB reference](docs/mibs.md) · [Test results](docs/testing.md)
 
 Monitor a directly reachable FortiSwitch with native Zabbix SNMP checks. Import one YAML file and link **FortiSwitch by SNMP** once. It contains every trigger, discovery rule, graph and dashboard. [Upgrading from 0.1.0?](docs/deploy.md#upgrade-from-010)
+
+## Downloads
+
+| Version | Zabbix import | Repository with tools and docs |
+|---|---|---|
+| Latest on `main` | [fortiswitch.yaml](https://raw.githubusercontent.com/kayesshu/zabbix-fortinet-snmp/main/templates/fortiswitch.yaml) | [Download ZIP](https://github.com/kayesshu/zabbix-fortinet-snmp/archive/refs/heads/main.zip) |
+| [v0.2.0 preview](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/tag/v0.2.0) | [fortiswitch.yaml](https://raw.githubusercontent.com/kayesshu/zabbix-fortinet-snmp/v0.2.0/templates/fortiswitch.yaml) | [Download ZIP](https://github.com/kayesshu/zabbix-fortinet-snmp/archive/refs/tags/v0.2.0.zip) |
+
+The `main` links follow new commits. The versioned links stay on that release. Import only `templates/fortiswitch.yaml` into Zabbix.
+
+If the YAML opens as text, save it as `fortiswitch.yaml` or download the current file from a terminal.
+
+```sh
+curl -fL -o fortiswitch.yaml https://raw.githubusercontent.com/kayesshu/zabbix-fortinet-snmp/main/templates/fortiswitch.yaml
+```
+
+## Coverage
 
 The template includes 26 fixed items, 13 fixed triggers, 11 discovery rules, 10 trigger prototypes, two fixed graphs and a three-page dashboard. Zabbix creates per-interface triggers from prototypes during discovery. Link-down alerts are opt-in per interface.
 
