@@ -1,0 +1,42 @@
+-- Read-only. MySQL 8 or MariaDB with Zabbix 7.4 SQL history storage.
+-- mysql --table --database=zabbix < tools/verify-fortigate.sql
+-- The first result is present even when no pilot host is linked.
+SELECT DATABASE() AS selected_db,
+       COUNT(CASE WHEN h.status=3 THEN 1 END) AS templates,
+       COUNT(CASE WHEN h.status=0 AND i.status=0 THEN 1 END) AS active_hosts
+FROM items i JOIN hosts h ON h.hostid=i.hostid
+WHERE i.key_='fgt.uptime' AND i.flags=0;
+
+SELECT h.host,
+       SUM(CASE WHEN i.type=20 THEN 1 ELSE 0 END) AS direct_snmp,
+       SUM(CASE WHEN i.flags=1 THEN 1 ELSE 0 END) AS discovery_rules,
+       SUM(CASE WHEN i.flags=4 THEN 1 ELSE 0 END) AS discovered,
+       SUM(CASE WHEN r.state=1 THEN 1 ELSE 0 END) AS unsupported,
+       SUM(CASE WHEN r.state IS NULL THEN 1 ELSE 0 END) AS no_runtime_state
+FROM hosts h JOIN items i ON i.hostid=h.hostid
+LEFT JOIN item_rtdata r ON r.itemid=i.itemid
+WHERE h.status=0 AND i.status=0 AND i.key_ LIKE 'fgt.%' AND i.flags IN (0,1,4)
+GROUP BY h.host ORDER BY h.host;
+
+-- Latest inventory including six-hour contract collections. NULL means no sample in 14 hours.
+SELECT h.host, i.key_,
+       (SELECT x.value FROM history_uint x WHERE x.itemid=i.itemid
+          AND x.clock>=UNIX_TIMESTAMP()-50400 ORDER BY x.clock DESC,x.ns DESC LIMIT 1) AS last_value,
+       (SELECT UNIX_TIMESTAMP()-MAX(x.clock) FROM history_uint x WHERE x.itemid=i.itemid
+          AND x.clock>=UNIX_TIMESTAMP()-50400) AS age_seconds
+FROM hosts h JOIN items i ON i.hostid=h.hostid
+WHERE h.status=0 AND i.status=0 AND i.flags=0
+  AND (i.key_ LIKE 'fgt.%.rows' OR i.key_ LIKE 'fgt.%.reported' OR i.key_='fgt.sdwan.advertised')
+ORDER BY h.host,i.key_;
+
+-- A live member should have fresh performance data. Invalid metrics can be absent on failed paths.
+SELECT h.host,i.key_,
+       (SELECT COUNT(*) FROM history x WHERE x.itemid=i.itemid AND x.clock>=UNIX_TIMESTAMP()-180) AS samples_3m
+FROM hosts h JOIN items i ON i.hostid=h.hostid
+WHERE h.status=0 AND i.status=0 AND i.flags=4 AND i.value_type=0 AND i.key_ LIKE 'fgt.sdwan.%'
+ORDER BY h.host,i.key_;
+
+SELECT h.host,i.key_ FROM hosts h JOIN items i ON i.hostid=h.hostid
+JOIN item_rtdata r ON r.itemid=i.itemid
+WHERE h.status=0 AND i.status=0 AND i.flags IN (0,1,4) AND i.key_ LIKE 'fgt.%' AND r.state=1
+ORDER BY h.host,i.key_;

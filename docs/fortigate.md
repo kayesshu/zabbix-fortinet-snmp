@@ -1,8 +1,53 @@
-# FortiGate 90G monitoring for Zabbix 7.4
+# FortiGate standalone by SNMP for Zabbix 7.4
 
-**Stage 1 · Read-only capability probe** · [Download the standalone Python script](https://raw.githubusercontent.com/kayesshu/zabbix-fortinet-snmp/main/tools/probe_fortigate.py)
+**0.1.0 · Pilot** · [Download template](https://raw.githubusercontent.com/kayesshu/zabbix-fortinet-snmp/main/templates/fortigate.yaml) · [Capability probe](../tools/probe_fortigate.py) · [Read-only verification SQL](../tools/verify-fortigate.sql)
 
-This pilot targets a directly polled, standalone FG-90G running FortiOS 7.6.9 with SD-WAN enabled and multi-VDOM mode disabled. It collects evidence for one future FortiGate template. There is no FortiGate YAML to import at this stage. No FortiSwitch settings change.
+One independent template for a directly polled standalone FortiGate with native SNMPv2c or SNMPv3. The pilot targets the FG-90G on FortiOS 7.6.9 with SD-WAN enabled and multi-VDOM mode disabled. The template requires Counter64 support. SNMPv1 is available only in the diagnostic probe. No external scripts or local MIB files are needed for Zabbix polling.
+
+## Pilot installation
+
+1. Confirm `coreCandidate` and inspect the probe groups below. Prefer SNMPv3 authPriv for production. A restricted management path with v2c can validate the pilot. Use the same version, view, port and polling source that passed the probe.
+2. In **Data collection → Templates → Import**, select `fortigate.yaml`. Check the preview for one entry named **FortiGate standalone by SNMP** and leave **Delete missing** off. The built-in **FortiGate by SNMP** must remain separate. On a first import, stop if the preview updates an unrelated template.
+3. Link the new template once to an isolated pilot host with its own SNMP interface. Use max repetitions 5 initially. Keep production monitoring intact and exclude the test host from automatic actions. Running both adds temporary polling load.
+4. In **Monitoring → Latest data**, compare the complete row counts to a fresh probe. Check the SD-WAN page against Performance SLA. Allow discovery and at least two subsequent counter readings. Identity runs hourly and contract inventory runs every six hours. For a faster first check, use **Execute now** on the contract walk, allow discovery to finish, then run that walk again to populate the new items.
+5. Check the dashboard and alerts over a busy period. Verify that raw sensor readings, interface direction and units agree with the device. Review all alert thresholds. If needed, disable the pilot host. Do not clear the production template or its history during evaluation.
+
+## Collection and troubleshooting
+
+The template uses 14 scheduled SNMP items and 10 dependent discovery rules. A single walk can take several SNMP requests. Raw walks have no history. The 8 dashboard pages are System, SD-WAN, Bandwidth, Errors and discards, Security, Hardware, Licensing and VPN.
+
+| Collection | Interval | Details |
+|---|---|---|
+| SD-WAN | 30s | One row per check and member. Independent state, latency, jitter, loss, 64-bit packet totals and available bandwidth |
+| System | 1m | CPU, memory, uptime, active, NPU and IPv6 sessions, setup rates, storage when capacity is positive |
+| Interface state, traffic and quality | 1m | Three separate walks. Counter64 octet deltas become bits per second. Interface speed uses ifHighSpeed |
+| Sensors, AV and IPS | 2m | Sensor alarm flag and unmodified reading. Security counters become event rates per index |
+| IPsec | 5m | Active SA tunnel count, tunnel state and traffic for discovered rows. Full index suffixes are preserved |
+| Identity | 1h | Model OID, firmware and serial number. Restrict access to host inventory |
+| FortiGuard | 6h | Count and per-entry expiry text. See Latest data for individual contracts |
+
+The SD-WAN discovery requires the check name, interface, member sequence and state. Optional performance readings can be missing without removing the state. Loss outside 0–100% and malformed measurements are discarded. The latency and jitter displays assume milliseconds for plain decimal strings. Verify these against FortiOS. Available kbps are multiplied by 1000 for bps. Health-check packets are cumulative totals. An alive path can still fail an SLA target.
+
+The device supplies sensor readings and contract expiry as strings. This pilot uses the hardware alarm flag. It makes no temperature unit guesses and does not generate license countdown alarms. A disk capacity of zero yields no disk items. An empty IPsec table yields no tunnel items. Compare the active-SA count and device inventory independently if tunnels are expected.
+
+## Alerts and tuning
+
+- The SNMP outage trigger uses five minutes without agent uptime. Other alerts depend on it. CPU and memory warnings default to 90% over three samples.
+- SD-WAN dead and unavailable are separate conditions after two and three consecutive samples respectively. The default performance warnings use 150 ms latency, 40 ms jitter and 5% loss. They are illustrative, independent of FortiOS SLA settings. Set the three `{$FGT.SDWAN.*.WARN}` macros to your policy before routing alerts.
+- The minimum interface row count defaults to 1 per group. Optional inventory minimums default to 0. Set host-level `{$FGT.SDWAN.MIN}` to the stable number of expected check/member pairs to catch missing rows even if the device's reported total drops too. Use known stable minima for other groups. The SD-WAN reported-count consistency check remains active.
+- Interface-down and tunnel-down alarms are opt-in. Set `{$FGT.LINK.ALERT:"wan1"}` to 1 for an exact interface name or `{$FGT.IPSEC.ALERT:"3.4"}` to 1 for an expected full tunnel index. Interface filtering uses `{$FGT.IF.MATCHES}`. Renumbering can change row identity, so recheck indexes after configuration changes. Discovery disables lost objects after 1 hour and deletes them after 30 days.
+
+For a MySQL or MariaDB installation with SQL history, run the following from the repository root with SELECT access.
+
+```sh
+mysql --table --database=zabbix < tools/verify-fortigate.sql
+```
+
+Check for 14 direct items, 10 rules, zero unsupported checks, current samples and expected row counts. A zero value and a missing sample mean different things. Keep hostnames and output private.
+
+## Validation scope
+
+A clean Zabbix 7.4.14 PostgreSQL lab imported and reimported the template alongside the built-in FortiGate template and the separate FortiSwitch release. Accelerated five-second polling against two synthetic v2c agents exercised Counter64 rates, available bandwidth, optional inventory, composite tunnel indexes, a malformed latency value, a dead path and recovery, and a distinct unavailable path. Both profiles had zero unsupported items at the check. The probe tests include SNMPv3 authPriv on loopback. Full template polling via v3, dashboard rendering, long-term behavior and deployment on physical hardware still need validation. The field probe alone cannot establish those results.
 
 ## Choose the protocol
 

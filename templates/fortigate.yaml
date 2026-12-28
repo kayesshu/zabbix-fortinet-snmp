@@ -1,0 +1,3105 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+  - uuid: cf925358f2e04d18b7b877dab5bf387a
+    name: Templates/Network devices/Fortinet SNMP
+  templates:
+  - uuid: 9005b8068e4946ca86ea2923e02baee6
+    template: FortiGate standalone by SNMP
+    name: FortiGate standalone by SNMP
+    description: Standalone FortiGate with native SNMPv2c or v3 and Counter64. Pilot for FortiOS 7.6.9. Verify multi-VDOM and HA requirements separately.
+      SD-WAN rows represent check and member pairs. Link warnings are opt-in. Sensor readings and contract expiry remain text.
+    groups:
+    - name: Templates/Network devices/Fortinet SNMP
+    items:
+    - uuid: b9144eb87dd94d6fbcdc72b0036073ab
+      name: SNMP agent uptime
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.3.0]
+      key: fgt.uptime
+      delay: 1m
+      history: 14d
+      value_type: UNSIGNED
+      tags:
+      - tag: component
+        value: system
+      units: uptime
+      preprocessing:
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+      description: Time since management subsystem initialization. TimeTicks wraps after about 497 days.
+      triggers:
+      - uuid: 0c9b861f79d048d28567ddc1f0d5140e
+        name: FortiGate SNMP uptime missing for 5 minutes
+        expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+        priority: HIGH
+    - uuid: d4cf11aff1e449c3903d85587ce6ad30
+      name: Model object ID
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.2.0]
+      key: fgt.objectid
+      delay: 1h
+      history: 14d
+      value_type: CHAR
+      tags:
+      - tag: component
+        value: system
+      trends: '0'
+    - uuid: 4944b1d789514747bcf69c8b3a7d22ce
+      name: Firmware
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.4.1.12356.101.4.1.1.0]
+      key: fgt.version
+      delay: 1h
+      history: 14d
+      value_type: CHAR
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+    - uuid: 52c7136fd19e4b76b1fe589dab5c31f4
+      name: Serial number
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.4.1.12356.100.1.1.1.0]
+      key: fgt.serial
+      delay: 1h
+      history: 14d
+      value_type: CHAR
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+    - uuid: 7d3191b6eafd4cea900cc5a4fbc2f2ba
+      name: System statistics raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.4.1.12356.101.4.1]
+      key: fgt.system.walk
+      delay: 1m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: 15ee68ae4f0a47bc9708859a075d71b0
+      name: CPU utilization
+      key: fgt.cpu
+      type: DEPENDENT
+      master_item:
+        key: fgt.system.walk
+      history: 14d
+      value_type: UNSIGNED
+      tags:
+      - tag: component
+        value: system
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.101.4.1.3.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      units: '%'
+      triggers:
+      - uuid: 48e8c88dc63a4e468f5da49a742140cc
+        name: High CPU utilization
+        expression: count(/FortiGate standalone by SNMP/fgt.cpu,#3)=3 and min(/FortiGate standalone by SNMP/fgt.cpu,#3)>{$FGT.CPU.WARN} and nodata(/FortiGate
+          standalone by SNMP/fgt.cpu,5m)=0
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+    - uuid: 58b4d7e6228c4fd0b6662f820bccb756
+      name: Memory utilization
+      key: fgt.mem.percent
+      type: DEPENDENT
+      master_item:
+        key: fgt.system.walk
+      history: 14d
+      value_type: UNSIGNED
+      tags:
+      - tag: component
+        value: system
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.101.4.1.4.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      units: '%'
+      triggers:
+      - uuid: 4d9595ca41fb42d78db0dcc6b3342bdd
+        name: High Memory utilization
+        expression: count(/FortiGate standalone by SNMP/fgt.mem.percent,#3)=3 and min(/FortiGate standalone by SNMP/fgt.mem.percent,#3)>{$FGT.MEM.WARN}
+          and nodata(/FortiGate standalone by SNMP/fgt.mem.percent,5m)=0
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+    - uuid: 35862828908540afb10ede53b314201c
+      name: Physical RAM
+      key: fgt.mem.capacity
+      type: DEPENDENT
+      master_item:
+        key: fgt.system.walk
+      history: 14d
+      value_type: UNSIGNED
+      tags:
+      - tag: component
+        value: system
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.101.4.1.5.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      units: '!KB'
+    - uuid: 255d31c791524d118a361c228b0d7010
+      name: Active sessions
+      key: fgt.sessions
+      type: DEPENDENT
+      master_item:
+        key: fgt.system.walk
+      history: 14d
+      value_type: UNSIGNED
+      tags:
+      - tag: component
+        value: system
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.101.4.1.8.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      triggers:
+      - uuid: 2e604a037586406c8b2109929fd792f9
+        name: FortiGate system statistics missing
+        expression: nodata(/FortiGate standalone by SNMP/fgt.cpu,6m)=1 or nodata(/FortiGate standalone by SNMP/fgt.mem.percent,6m)=1 or nodata(/FortiGate
+          standalone by SNMP/fgt.sessions,6m)=1 or nodata(/FortiGate standalone by SNMP/fgt.uptime64,6m)=1
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+    - uuid: 4bc5fa1791da47c9ae13231c1f5fbfbe
+      name: NPU sessions
+      key: fgt.sessions.npu
+      type: DEPENDENT
+      master_item:
+        key: fgt.system.walk
+      history: 14d
+      value_type: UNSIGNED
+      tags:
+      - tag: component
+        value: system
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.101.4.1.24.0
+        - '0'
+        error_handler: DISCARD_VALUE
+    - uuid: 52571c6936a342308fa8365b2c2df323
+      name: IPv6 sessions
+      key: fgt.sessions.ipv6
+      type: DEPENDENT
+      master_item:
+        key: fgt.system.walk
+      history: 14d
+      value_type: UNSIGNED
+      tags:
+      - tag: component
+        value: system
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.101.4.1.15.0
+        - '0'
+        error_handler: DISCARD_VALUE
+    - uuid: a88313933dee4b9880f7715f6b92d578
+      name: Session setup, 1 minute average
+      key: fgt.rate.1
+      type: DEPENDENT
+      master_item:
+        key: fgt.system.walk
+      history: 14d
+      value_type: UNSIGNED
+      tags:
+      - tag: component
+        value: system
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.101.4.1.11.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      units: '!sessions/s'
+    - uuid: 71be8ef7aeb9424eaa4c33b76e616e54
+      name: Session setup, 10 minute average
+      key: fgt.rate.10
+      type: DEPENDENT
+      master_item:
+        key: fgt.system.walk
+      history: 14d
+      value_type: UNSIGNED
+      tags:
+      - tag: component
+        value: system
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.101.4.1.12.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      units: '!sessions/s'
+    - uuid: e4991e813b2545c08b3024f3d574f4b4
+      name: Management uptime, 64-bit
+      key: fgt.uptime64
+      type: DEPENDENT
+      master_item:
+        key: fgt.system.walk
+      history: 14d
+      value_type: UNSIGNED
+      tags:
+      - tag: component
+        value: system
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.101.4.1.20.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+      units: uptime
+    - uuid: f5ad51a3069145d28f5ea46219f8e163
+      name: Port raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.7,1.3.6.1.2.1.2.2.1.8]
+      key: fgt.state.walk
+      delay: 1m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: 3fa2852a95434f90a70b80726f9ec65b
+      name: Port complete rows
+      type: DEPENDENT
+      key: fgt.state.rows
+      history: 14d
+      master_item:
+        key: fgt.state.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.2.2.1.7
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.2.1.2.2.1.8
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 3; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return rows.length;
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: 5da3550ca9014842b9a47ba00205e30a
+        name: Port data missing or below expected count
+        expression: nodata(/FortiGate standalone by SNMP/fgt.state.rows,12m)=1 or (count(/FortiGate standalone by SNMP/fgt.state.rows,#2)=2 and max(/FortiGate
+          standalone by SNMP/fgt.state.rows,#2)<{$FGT.STATE.MIN})
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+    - uuid: 3e5afc9b401a4d2bb32ecf58319fe81f
+      name: Bandwidth raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.31.1.1.1.6,1.3.6.1.2.1.31.1.1.1.10,1.3.6.1.2.1.31.1.1.1.15]
+      key: fgt.traffic.walk
+      delay: 1m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: c4aab997b6db4cee9ca166d0b5aa1bca
+      name: Bandwidth complete rows
+      type: DEPENDENT
+      key: fgt.traffic.rows
+      history: 14d
+      master_item:
+        key: fgt.traffic.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.31.1.1.1.6
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.2.1.31.1.1.1.10
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.2.1.31.1.1.1.15
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 4; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return rows.length;
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: ac210a9ab89c4881bc2ae318863ed48c
+        name: Bandwidth data missing or below expected count
+        expression: nodata(/FortiGate standalone by SNMP/fgt.traffic.rows,12m)=1 or (count(/FortiGate standalone by SNMP/fgt.traffic.rows,#2)=2 and
+          max(/FortiGate standalone by SNMP/fgt.traffic.rows,#2)<{$FGT.TRAFFIC.MIN})
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+    - uuid: 08f95931820644e9a1846dd9ef9b6048
+      name: Packet quality raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.14,1.3.6.1.2.1.2.2.1.20,1.3.6.1.2.1.2.2.1.13,1.3.6.1.2.1.2.2.1.19]
+      key: fgt.quality.walk
+      delay: 1m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: b63951e6c4f843ea8ceaf3e60e7cd7fb
+      name: Packet quality complete rows
+      type: DEPENDENT
+      key: fgt.quality.rows
+      history: 14d
+      master_item:
+        key: fgt.quality.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.2.2.1.14
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.2.1.2.2.1.20
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.2.1.2.2.1.13
+        - '0'
+        - '{#C4}'
+        - 1.3.6.1.2.1.2.2.1.19
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 5; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return rows.length;
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: 28c6a76f4ba149f9a36d582649b35a44
+        name: Packet quality data missing or below expected count
+        expression: nodata(/FortiGate standalone by SNMP/fgt.quality.rows,12m)=1 or (count(/FortiGate standalone by SNMP/fgt.quality.rows,#2)=2 and
+          max(/FortiGate standalone by SNMP/fgt.quality.rows,#2)<{$FGT.QUALITY.MIN})
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+    - uuid: ab6e5f487db8429abeebd38a2f1c5cee
+      name: Local storage complete rows
+      type: DEPENDENT
+      key: fgt.disk.rows
+      history: 14d
+      master_item:
+        key: fgt.system.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.101.4.1.7
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.101.4.1.6
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 2; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok && Number(r['{#C0}']) > 0) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}']}); }
+          }
+          return rows.length;
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: ca7858e438a94664a2863d81e29bcac4
+        name: Local storage data missing or below expected count
+        expression: '{$FGT.DISK.MIN}>0 and (nodata(/FortiGate standalone by SNMP/fgt.disk.rows,12m)=1 or (count(/FortiGate standalone by SNMP/fgt.disk.rows,#2)=2
+          and max(/FortiGate standalone by SNMP/fgt.disk.rows,#2)<{$FGT.DISK.MIN}))'
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+    - uuid: d1bae3c7d1e84ce78fcfd5400a36e6d9
+      name: SD-WAN raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.4.1.12356.101.4.9.1,1.3.6.1.4.1.12356.101.4.9.2.1.2,1.3.6.1.4.1.12356.101.4.9.2.1.14,1.3.6.1.4.1.12356.101.4.9.2.1.3,1.3.6.1.4.1.12356.101.4.9.2.1.4,1.3.6.1.4.1.12356.101.4.9.2.1.5,1.3.6.1.4.1.12356.101.4.9.2.1.6,1.3.6.1.4.1.12356.101.4.9.2.1.9,1.3.6.1.4.1.12356.101.4.9.2.1.7,1.3.6.1.4.1.12356.101.4.9.2.1.8,1.3.6.1.4.1.12356.101.4.9.2.1.11,1.3.6.1.4.1.12356.101.4.9.2.1.12]
+      key: fgt.sdwan.walk
+      delay: 30s
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+      description: A scalar keeps the result readable if the optional table has no instances. The scalar does not contribute to discovery.
+    - uuid: a2498c7502ce479c9b643e2332b9c4e5
+      name: SD-WAN complete rows
+      type: DEPENDENT
+      key: fgt.sdwan.rows
+      history: 14d
+      master_item:
+        key: fgt.sdwan.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.101.4.9.2.1.2
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.101.4.9.2.1.14
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.4.1.12356.101.4.9.2.1.3
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.4.1.12356.101.4.9.2.1.4
+        - '0'
+        - '{#C4}'
+        - 1.3.6.1.4.1.12356.101.4.9.2.1.5
+        - '0'
+        - '{#C5}'
+        - 1.3.6.1.4.1.12356.101.4.9.2.1.6
+        - '0'
+        - '{#C6}'
+        - 1.3.6.1.4.1.12356.101.4.9.2.1.9
+        - '0'
+        - '{#C7}'
+        - 1.3.6.1.4.1.12356.101.4.9.2.1.7
+        - '0'
+        - '{#C8}'
+        - 1.3.6.1.4.1.12356.101.4.9.2.1.8
+        - '0'
+        - '{#C9}'
+        - 1.3.6.1.4.1.12356.101.4.9.2.1.11
+        - '0'
+        - '{#C10}'
+        - 1.3.6.1.4.1.12356.101.4.9.2.1.12
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.4.1.12356.101.4.9.1
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.4.1.12356.101.4.9.1
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 4; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return rows.length;
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: 73a8645d2d3e43e1a9836c1ffbaa90bb
+        name: SD-WAN data missing or below expected count
+        expression: '{$FGT.SDWAN.MIN}>0 and (nodata(/FortiGate standalone by SNMP/fgt.sdwan.rows,12m)=1 or (count(/FortiGate standalone by SNMP/fgt.sdwan.rows,#2)=2
+          and max(/FortiGate standalone by SNMP/fgt.sdwan.rows,#2)<{$FGT.SDWAN.MIN}))'
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+    - uuid: 9ff24a6c5ef64e5bb7e0637165d10851
+      name: SD-WAN reported check/member pairs
+      key: fgt.sdwan.advertised
+      type: DEPENDENT
+      master_item:
+        key: fgt.sdwan.walk
+      history: 14d
+      value_type: UNSIGNED
+      tags:
+      - tag: component
+        value: sdwan
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.101.4.9.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      triggers:
+      - uuid: a9a0ca14f57a44aa8fb6d6ce519af758
+        name: SD-WAN discovery incomplete
+        expression: last(/FortiGate standalone by SNMP/fgt.sdwan.advertised)>0 and count(/FortiGate standalone by SNMP/fgt.sdwan.rows,#2)=2 and max(/FortiGate
+          standalone by SNMP/fgt.sdwan.rows,#2)<last(/FortiGate standalone by SNMP/fgt.sdwan.advertised)
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+    - uuid: 959fe06a33cb4968aaf56543e63453cd
+      name: Hardware sensor raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.4.1.12356.101.4.3.1,1.3.6.1.4.1.12356.101.4.3.2.1.2,1.3.6.1.4.1.12356.101.4.3.2.1.4,1.3.6.1.4.1.12356.101.4.3.2.1.3]
+      key: fgt.sensors.walk
+      delay: 2m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+      description: A scalar keeps the result readable if the optional table has no instances. The scalar does not contribute to discovery.
+    - uuid: cde4a0fd90cf486c913b68dd9f06ea1e
+      name: Hardware sensor complete rows
+      type: DEPENDENT
+      key: fgt.sensors.rows
+      history: 14d
+      master_item:
+        key: fgt.sensors.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.101.4.3.2.1.2
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.101.4.3.2.1.4
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.4.1.12356.101.4.3.2.1.3
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.4.1.12356.101.4.3.1
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.4.1.12356.101.4.3.1
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 2; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return rows.length;
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: baabe1b04d09480ea992e006014a85e4
+        name: Hardware sensor data missing or below expected count
+        expression: '{$FGT.SENSORS.MIN}>0 and (nodata(/FortiGate standalone by SNMP/fgt.sensors.rows,12m)=1 or (count(/FortiGate standalone by SNMP/fgt.sensors.rows,#2)=2
+          and max(/FortiGate standalone by SNMP/fgt.sensors.rows,#2)<{$FGT.SENSORS.MIN}))'
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+    - uuid: 5087113f554f47348a78eefad8b4a0a9
+      name: Reported hardware sensors
+      key: fgt.sensors.reported
+      type: DEPENDENT
+      master_item:
+        key: fgt.sensors.walk
+      history: 14d
+      value_type: UNSIGNED
+      tags:
+      - tag: component
+        value: sensors
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.101.4.3.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+    - uuid: 8aa74b78524c4d6aad272a3db19ec048
+      name: FortiGuard contract raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.4.1.12356.101.4.6.3.1.1,1.3.6.1.4.1.12356.101.4.6.3.1.2.1.1,1.3.6.1.4.1.12356.101.4.6.3.1.2.1.2]
+      key: fgt.contracts.walk
+      delay: 6h
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+      description: A scalar keeps the result readable if the optional table has no instances. The scalar does not contribute to discovery.
+    - uuid: f7d3b7e0bade4792b87828958ba3d1d8
+      name: FortiGuard contract complete rows
+      type: DEPENDENT
+      key: fgt.contracts.rows
+      history: 14d
+      master_item:
+        key: fgt.contracts.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.101.4.6.3.1.2.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.101.4.6.3.1.2.1.2
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.4.1.12356.101.4.6.3.1.1
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.4.1.12356.101.4.6.3.1.1
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 2; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return rows.length;
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: 6c9b00615c53433f97d75e932dcd8f71
+        name: FortiGuard contract data missing or below expected count
+        expression: '{$FGT.CONTRACTS.MIN}>0 and (nodata(/FortiGate standalone by SNMP/fgt.contracts.rows,14h)=1 or (count(/FortiGate standalone by
+          SNMP/fgt.contracts.rows,#2)=2 and max(/FortiGate standalone by SNMP/fgt.contracts.rows,#2)<{$FGT.CONTRACTS.MIN}))'
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+    - uuid: 8b3cebadb4294b278c606438b80b7d6d
+      name: Reported FortiGuard contract entries
+      key: fgt.contracts.reported
+      type: DEPENDENT
+      master_item:
+        key: fgt.contracts.walk
+      history: 14d
+      value_type: UNSIGNED
+      tags:
+      - tag: component
+        value: contracts
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.101.4.6.3.1.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+    - uuid: 45141ec55fe44630bb1029f75c048bb2
+      name: IPsec raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.4.1.12356.101.12.1.1,1.3.6.1.4.1.12356.101.12.2.2.1.2,1.3.6.1.4.1.12356.101.12.2.2.1.20,1.3.6.1.4.1.12356.101.12.2.2.1.3,1.3.6.1.4.1.12356.101.12.2.2.1.18,1.3.6.1.4.1.12356.101.12.2.2.1.19]
+      key: fgt.ipsec.walk
+      delay: 5m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+      description: A scalar keeps the result readable if the optional table has no instances. The scalar does not contribute to discovery.
+    - uuid: 48712ef28341405195e9a10fcf3022a7
+      name: IPsec complete rows
+      type: DEPENDENT
+      key: fgt.ipsec.rows
+      history: 14d
+      master_item:
+        key: fgt.ipsec.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.101.12.2.2.1.2
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.101.12.2.2.1.20
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.4.1.12356.101.12.2.2.1.3
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.4.1.12356.101.12.2.2.1.18
+        - '0'
+        - '{#C4}'
+        - 1.3.6.1.4.1.12356.101.12.2.2.1.19
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.4.1.12356.101.12.1.1
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.4.1.12356.101.12.1.1
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 2; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return rows.length;
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: c59e1671beec443b8940379973b9f4e6
+        name: IPsec data missing or below expected count
+        expression: '{$FGT.IPSEC.MIN}>0 and (nodata(/FortiGate standalone by SNMP/fgt.ipsec.rows,12m)=1 or (count(/FortiGate standalone by SNMP/fgt.ipsec.rows,#2)=2
+          and max(/FortiGate standalone by SNMP/fgt.ipsec.rows,#2)<{$FGT.IPSEC.MIN}))'
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+    - uuid: 53774dd4abb04fd583a78e27f5f71fad
+      name: IPsec tunnels with an active SA
+      key: fgt.ipsec.reported
+      type: DEPENDENT
+      master_item:
+        key: fgt.ipsec.walk
+      history: 14d
+      value_type: UNSIGNED
+      tags:
+      - tag: component
+        value: ipsec
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.101.12.1.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+    - uuid: f08a4aa01f6548aa8a1ede1f4c5a49b6
+      name: Antivirus raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.4.1.12356.101.8.2.1.1.1,1.3.6.1.4.1.12356.101.8.2.1.1.2]
+      key: fgt.av.walk
+      delay: 2m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+      description: A scalar keeps the result readable if the optional table has no instances. The scalar does not contribute to discovery.
+    - uuid: c7493fc764b241db9ebef42243862dbe
+      name: Antivirus complete rows
+      type: DEPENDENT
+      key: fgt.av.rows
+      history: 14d
+      master_item:
+        key: fgt.av.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.101.8.2.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.101.8.2.1.1.2
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 2; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}']}); }
+          }
+          return rows.length;
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: 8d4b92cb77394132ab0f8e6f0a8fc201
+        name: Antivirus data missing or below expected count
+        expression: '{$FGT.AV.MIN}>0 and (nodata(/FortiGate standalone by SNMP/fgt.av.rows,12m)=1 or (count(/FortiGate standalone by SNMP/fgt.av.rows,#2)=2
+          and max(/FortiGate standalone by SNMP/fgt.av.rows,#2)<{$FGT.AV.MIN}))'
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+    - uuid: bf7541cedd974d39aada75a1b560684b
+      name: IPS raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.4.1.12356.101.9.2.1.1.1,1.3.6.1.4.1.12356.101.9.2.1.1.2]
+      key: fgt.ips.walk
+      delay: 2m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+      description: A scalar keeps the result readable if the optional table has no instances. The scalar does not contribute to discovery.
+    - uuid: 54ed1abaf986418c8d6361c8a1be5061
+      name: IPS complete rows
+      type: DEPENDENT
+      key: fgt.ips.rows
+      history: 14d
+      master_item:
+        key: fgt.ips.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.101.9.2.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.101.9.2.1.1.2
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 2; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}']}); }
+          }
+          return rows.length;
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: 0b5f3ff6493a41a7aa27319397fb76b1
+        name: IPS data missing or below expected count
+        expression: '{$FGT.IPS.MIN}>0 and (nodata(/FortiGate standalone by SNMP/fgt.ips.rows,12m)=1 or (count(/FortiGate standalone by SNMP/fgt.ips.rows,#2)=2
+          and max(/FortiGate standalone by SNMP/fgt.ips.rows,#2)<{$FGT.IPS.MIN}))'
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+    tags:
+    - tag: class
+      value: network
+    - tag: vendor
+      value: Fortinet
+    vendor:
+      name: Community
+      version: 7.4-0.1.0
+    macros:
+    - macro: '{$FGT.IF.MATCHES}'
+      value: ^.+$
+      description: Include interface names matching this regular expression.
+    - macro: '{$FGT.LINK.ALERT}'
+      value: '0'
+      description: Set {$FGT.LINK.ALERT:"port1"} to 1 on a host to require port1 up.
+    - macro: '{$FGT.CPU.WARN}'
+      value: '90'
+      description: CPU utilization warning percentage.
+    - macro: '{$FGT.MEM.WARN}'
+      value: '90'
+      description: Memory usage warning percentage.
+    - macro: '{$FGT.ERRORS.WARN}'
+      value: '1'
+      description: Sustained errors per second in either direction.
+    - macro: '{$FGT.DISCARDS.WARN}'
+      value: '10'
+      description: Sustained discards per second in either direction.
+    - macro: '{$FGT.UTIL.WARN}'
+      value: '90'
+      description: Sustained bandwidth per direction as a percentage of the current nonzero link speed.
+    - macro: '{$FGT.STATE.MIN}'
+      value: '1'
+      description: Minimum expected complete state rows before filters.
+    - macro: '{$FGT.TRAFFIC.MIN}'
+      value: '1'
+      description: Minimum expected complete traffic rows before filters.
+    - macro: '{$FGT.QUALITY.MIN}'
+      value: '1'
+      description: Minimum expected complete quality rows before filters.
+    - macro: '{$FGT.DISK.MIN}'
+      value: '0'
+      description: Minimum complete disk rows. Zero allows an empty table and disables its inventory alarm.
+    - macro: '{$FGT.DISK.WARN}'
+      value: '90'
+      description: Warn above this percent of a positive disk capacity.
+    - macro: '{$FGT.SDWAN.MIN}'
+      value: '0'
+      description: Minimum complete sdwan rows. Zero allows an empty table and disables its inventory alarm.
+    - macro: '{$FGT.SDWAN.LATENCY.WARN}'
+      value: '150'
+      description: Illustrative latency threshold in ms for three samples. Tune to the configured performance objective.
+    - macro: '{$FGT.SDWAN.JITTER.WARN}'
+      value: '40'
+      description: Illustrative jitter threshold in ms for three samples. Tune to the configured performance objective.
+    - macro: '{$FGT.SDWAN.LOSS.WARN}'
+      value: '5'
+      description: Illustrative loss threshold in % for three samples. Tune to the configured performance objective.
+    - macro: '{$FGT.SENSORS.MIN}'
+      value: '0'
+      description: Minimum complete sensors rows. Zero allows an empty table and disables its inventory alarm.
+    - macro: '{$FGT.CONTRACTS.MIN}'
+      value: '0'
+      description: Minimum complete contracts rows. Zero allows an empty table and disables its inventory alarm.
+    - macro: '{$FGT.IPSEC.MIN}'
+      value: '0'
+      description: Minimum complete ipsec rows. Zero allows an empty table and disables its inventory alarm.
+    - macro: '{$FGT.IPSEC.ALERT}'
+      value: '0'
+      description: Set to 1 only for expected tunnels, using full index context.
+    - macro: '{$FGT.AV.MIN}'
+      value: '0'
+      description: Minimum complete av rows. Zero allows an empty table and disables its inventory alarm.
+    - macro: '{$FGT.IPS.MIN}'
+      value: '0'
+      description: Minimum complete ips rows. Zero allows an empty table and disables its inventory alarm.
+    valuemaps:
+    - uuid: b8369fc663bb472490eeef6a66d74bfd
+      name: IF-MIB admin
+      mappings:
+      - value: '1'
+        newvalue: Up
+      - value: '2'
+        newvalue: Down
+      - value: '3'
+        newvalue: Testing
+    - uuid: c5e44a23c318470c8f11056ba25ae687
+      name: IF-MIB oper
+      mappings:
+      - value: '1'
+        newvalue: Up
+      - value: '2'
+        newvalue: Down
+      - value: '3'
+        newvalue: Testing
+      - value: '4'
+        newvalue: Unknown
+      - value: '5'
+        newvalue: Dormant
+      - value: '6'
+        newvalue: Not present
+      - value: '7'
+        newvalue: Lower layer down
+    - uuid: 82379e1802d74460b52ec71946add29c
+      name: SD-WAN health
+      mappings:
+      - value: '0'
+        newvalue: Alive
+      - value: '1'
+        newvalue: Dead
+      - value: '2'
+        newvalue: Unavailable
+    - uuid: 396691cb7ea341e49c45305973a4fde7
+      name: Sensor alarm
+      mappings:
+      - value: '0'
+        newvalue: Clear
+      - value: '1'
+        newvalue: Alarm
+    - uuid: 7d923da8aa174ebd88f23ed6acf80777
+      name: IPsec state
+      mappings:
+      - value: '1'
+        newvalue: Down
+      - value: '2'
+        newvalue: Up
+    discovery_rules:
+    - uuid: 9e22bc9d4c684af1bd8f0e1696dcdf5e
+      name: Port discovery
+      type: DEPENDENT
+      key: fgt.state.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fgt.state.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.2.2.1.7
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.2.1.2.2.1.8
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 3; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return JSON.stringify(rows);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: c409c9d9b56049ea81e328c3c244598e
+        name: Port {#LABEL} • Admin state
+        type: DEPENDENT
+        key: fgt.state.admin[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fgt.state.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: state
+        - tag: interface
+          value: '{#LABEL}'
+        valuemap:
+          name: IF-MIB admin
+      - uuid: 0c6df338f34d45988a14c5a289872d9c
+        name: Port {#LABEL} • Operational state
+        type: DEPENDENT
+        key: fgt.state.oper[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fgt.state.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.8.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: state
+        - tag: interface
+          value: '{#LABEL}'
+        valuemap:
+          name: IF-MIB oper
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#LABEL}'
+          value: '{$FGT.IF.MATCHES}'
+      trigger_prototypes:
+      - uuid: de143ce5dc5c428089faa8e2c938433b
+        name: Expected interface {#LABEL} is down
+        expression: '{$FGT.LINK.ALERT:"{#LABEL}"}=1 and count(/FortiGate standalone by SNMP/fgt.state.oper[{#SNMPINDEX}],4m,"eq",2)>=3 and count(/FortiGate
+          standalone by SNMP/fgt.state.oper[{#SNMPINDEX}],4m,"ne",2)=0 and count(/FortiGate standalone by SNMP/fgt.state.admin[{#SNMPINDEX}],4m,"eq",1)>=3
+          and count(/FortiGate standalone by SNMP/fgt.state.admin[{#SNMPINDEX}],4m,"ne",1)=0 and nodata(/FortiGate standalone by SNMP/fgt.state.oper[{#SNMPINDEX}],2m)=0
+          and nodata(/FortiGate standalone by SNMP/fgt.state.admin[{#SNMPINDEX}],2m)=0'
+        priority: AVERAGE
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+    - uuid: 62963f12ca3346c4bf04ec7618c298ac
+      name: Bandwidth discovery
+      type: DEPENDENT
+      key: fgt.traffic.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fgt.traffic.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.31.1.1.1.6
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.2.1.31.1.1.1.10
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.2.1.31.1.1.1.15
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 4; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return JSON.stringify(rows);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: 627d591df877490295ef9e463e332b91
+        name: Bandwidth {#LABEL} • Received
+        type: DEPENDENT
+        key: fgt.traffic.rx[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fgt.traffic.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: traffic
+        - tag: interface
+          value: '{#LABEL}'
+        units: bps
+      - uuid: de57bd80bb33488a8635e937c9e8a0de
+        name: Bandwidth {#LABEL} • Sent
+        type: DEPENDENT
+        key: fgt.traffic.tx[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fgt.traffic.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.10.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: traffic
+        - tag: interface
+          value: '{#LABEL}'
+        units: bps
+      - uuid: ff8248e2e8a0496087c47c1a90ad4c59
+        name: Bandwidth {#LABEL} • Speed
+        type: DEPENDENT
+        key: fgt.traffic.speed[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fgt.traffic.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.15.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1000000'
+        tags:
+        - tag: component
+          value: traffic
+        - tag: interface
+          value: '{#LABEL}'
+        units: bps
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#LABEL}'
+          value: '{$FGT.IF.MATCHES}'
+      graph_prototypes:
+      - uuid: be58427e52164dc19730eb8889cb4394
+        name: FortiGate bandwidth {#LABEL} (ifIndex {#SNMPINDEX})
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiGate standalone by SNMP
+            key: fgt.traffic.rx[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: 00896B
+          item:
+            host: FortiGate standalone by SNMP
+            key: fgt.traffic.tx[{#SNMPINDEX}]
+      trigger_prototypes:
+      - uuid: d3e6f1b36eef4a3facff2084d89c5555
+        name: High bandwidth on {#LABEL}
+        expression: last(/FortiGate standalone by SNMP/fgt.traffic.speed[{#SNMPINDEX}])>0 and nodata(/FortiGate standalone by SNMP/fgt.traffic.speed[{#SNMPINDEX}],3m)=0
+          and ((count(/FortiGate standalone by SNMP/fgt.traffic.rx[{#SNMPINDEX}],#3)=3 and min(/FortiGate standalone by SNMP/fgt.traffic.rx[{#SNMPINDEX}],#3)>last(/FortiGate
+          standalone by SNMP/fgt.traffic.speed[{#SNMPINDEX}])*{$FGT.UTIL.WARN}/100 and nodata(/FortiGate standalone by SNMP/fgt.traffic.rx[{#SNMPINDEX}],5m)=0)
+          or (count(/FortiGate standalone by SNMP/fgt.traffic.tx[{#SNMPINDEX}],#3)=3 and min(/FortiGate standalone by SNMP/fgt.traffic.tx[{#SNMPINDEX}],#3)>last(/FortiGate
+          standalone by SNMP/fgt.traffic.speed[{#SNMPINDEX}])*{$FGT.UTIL.WARN}/100 and nodata(/FortiGate standalone by SNMP/fgt.traffic.tx[{#SNMPINDEX}],5m)=0))
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+    - uuid: 50d3e1cff6704a71947773c084fec08c
+      name: Packet quality discovery
+      type: DEPENDENT
+      key: fgt.quality.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fgt.quality.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.2.2.1.14
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.2.1.2.2.1.20
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.2.1.2.2.1.13
+        - '0'
+        - '{#C4}'
+        - 1.3.6.1.2.1.2.2.1.19
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 5; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return JSON.stringify(rows);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: 53f42ed6c98d489ebf5b2cea6682167d
+        name: Packet quality {#LABEL} • Ingress errors
+        type: DEPENDENT
+        key: fgt.quality.rx.errors[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fgt.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.14.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      - uuid: 03ec1588f42c46fab7276a555c55c2bd
+        name: Packet quality {#LABEL} • Egress errors
+        type: DEPENDENT
+        key: fgt.quality.tx.errors[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fgt.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.20.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      - uuid: 51591024716649be8853c73240d274db
+        name: Packet quality {#LABEL} • Ingress discards
+        type: DEPENDENT
+        key: fgt.quality.rx.discards[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fgt.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.13.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      - uuid: 3566ef71743d46f1b12083ac8cb85d40
+        name: Packet quality {#LABEL} • Egress discards
+        type: DEPENDENT
+        key: fgt.quality.tx.discards[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fgt.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.19.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#LABEL}'
+          value: '{$FGT.IF.MATCHES}'
+      graph_prototypes:
+      - uuid: 62b69b45c69147f19e0a10d90a6a00dd
+        name: FortiGate errors and discards {#LABEL} (ifIndex {#SNMPINDEX})
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiGate standalone by SNMP
+            key: fgt.quality.rx.errors[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: 00896B
+          item:
+            host: FortiGate standalone by SNMP
+            key: fgt.quality.tx.errors[{#SNMPINDEX}]
+        - sortorder: '2'
+          color: CE6836
+          item:
+            host: FortiGate standalone by SNMP
+            key: fgt.quality.rx.discards[{#SNMPINDEX}]
+        - sortorder: '3'
+          color: 9551A6
+          item:
+            host: FortiGate standalone by SNMP
+            key: fgt.quality.tx.discards[{#SNMPINDEX}]
+      trigger_prototypes:
+      - uuid: 8247110e0f4949cfa95813b99ffc596e
+        name: Sustained errors on {#LABEL}
+        expression: (count(/FortiGate standalone by SNMP/fgt.quality.rx.errors[{#SNMPINDEX}],#3)=3 and min(/FortiGate standalone by SNMP/fgt.quality.rx.errors[{#SNMPINDEX}],#3)>{$FGT.ERRORS.WARN}
+          and nodata(/FortiGate standalone by SNMP/fgt.quality.rx.errors[{#SNMPINDEX}],5m)=0) or (count(/FortiGate standalone by SNMP/fgt.quality.tx.errors[{#SNMPINDEX}],#3)=3
+          and min(/FortiGate standalone by SNMP/fgt.quality.tx.errors[{#SNMPINDEX}],#3)>{$FGT.ERRORS.WARN} and nodata(/FortiGate standalone by SNMP/fgt.quality.tx.errors[{#SNMPINDEX}],5m)=0)
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+      - uuid: 67407e28e7164ae7a1cd82e51e54f316
+        name: Sustained discards on {#LABEL}
+        expression: (count(/FortiGate standalone by SNMP/fgt.quality.rx.discards[{#SNMPINDEX}],#3)=3 and min(/FortiGate standalone by SNMP/fgt.quality.rx.discards[{#SNMPINDEX}],#3)>{$FGT.DISCARDS.WARN}
+          and nodata(/FortiGate standalone by SNMP/fgt.quality.rx.discards[{#SNMPINDEX}],5m)=0) or (count(/FortiGate standalone by SNMP/fgt.quality.tx.discards[{#SNMPINDEX}],#3)=3
+          and min(/FortiGate standalone by SNMP/fgt.quality.tx.discards[{#SNMPINDEX}],#3)>{$FGT.DISCARDS.WARN} and nodata(/FortiGate standalone by
+          SNMP/fgt.quality.tx.discards[{#SNMPINDEX}],5m)=0)
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+    - uuid: 7307f596c33e43b594572525163d11ea
+      name: Local storage discovery
+      type: DEPENDENT
+      key: fgt.disk.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fgt.system.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.101.4.1.7
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.101.4.1.6
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 2; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok && Number(r['{#C0}']) > 0) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}']}); }
+          }
+          return JSON.stringify(rows);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: 307d24d7f53447a0961a7b89cf819647
+        name: Local storage {#SNMPINDEX} • Capacity
+        type: DEPENDENT
+        key: fgt.disk.capacity[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fgt.system.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.101.4.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: disk
+        - tag: index
+          value: '{#SNMPINDEX}'
+        units: '!MB'
+      - uuid: 9223734ed0ce4ae9a56f9d39063b0aa9
+        name: Local storage {#SNMPINDEX} • Used
+        type: DEPENDENT
+        key: fgt.disk.used[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fgt.system.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.101.4.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: disk
+        - tag: index
+          value: '{#SNMPINDEX}'
+        units: '!MB'
+      trigger_prototypes:
+      - uuid: ee5760939564436ea0031345228e9915
+        name: High local disk utilization
+        expression: last(/FortiGate standalone by SNMP/fgt.disk.capacity[{#SNMPINDEX}])>0 and count(/FortiGate standalone by SNMP/fgt.disk.used[{#SNMPINDEX}],#3)=3
+          and min(/FortiGate standalone by SNMP/fgt.disk.used[{#SNMPINDEX}],#3)>last(/FortiGate standalone by SNMP/fgt.disk.capacity[{#SNMPINDEX}])*{$FGT.DISK.WARN}/100
+          and nodata(/FortiGate standalone by SNMP/fgt.disk.used[{#SNMPINDEX}],5m)=0
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+      graph_prototypes:
+      - uuid: 1f9db85b187e477eb4a1216a67b4be88
+        name: FortiGate local disk capacity and use {#SNMPINDEX}
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiGate standalone by SNMP
+            key: fgt.disk.capacity[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: 00896B
+          item:
+            host: FortiGate standalone by SNMP
+            key: fgt.disk.used[{#SNMPINDEX}]
+    - uuid: 2ad32de2020044ba91a0037ddb1a1466
+      name: SD-WAN discovery
+      type: DEPENDENT
+      key: fgt.sdwan.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fgt.sdwan.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.101.4.9.2.1.2
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.101.4.9.2.1.14
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.4.1.12356.101.4.9.2.1.3
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.4.1.12356.101.4.9.2.1.4
+        - '0'
+        - '{#C4}'
+        - 1.3.6.1.4.1.12356.101.4.9.2.1.5
+        - '0'
+        - '{#C5}'
+        - 1.3.6.1.4.1.12356.101.4.9.2.1.6
+        - '0'
+        - '{#C6}'
+        - 1.3.6.1.4.1.12356.101.4.9.2.1.9
+        - '0'
+        - '{#C7}'
+        - 1.3.6.1.4.1.12356.101.4.9.2.1.7
+        - '0'
+        - '{#C8}'
+        - 1.3.6.1.4.1.12356.101.4.9.2.1.8
+        - '0'
+        - '{#C9}'
+        - 1.3.6.1.4.1.12356.101.4.9.2.1.11
+        - '0'
+        - '{#C10}'
+        - 1.3.6.1.4.1.12356.101.4.9.2.1.12
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.4.1.12356.101.4.9.1
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.4.1.12356.101.4.9.1
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 4; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}'] + ' / ' + r['{#C1}'] + ' #' + r['{#C2}']}); }
+          }
+          return JSON.stringify(rows);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: b3061009e2a84caca44d70796a573580
+        name: SD-WAN {#LABEL} • Interface
+        type: DEPENDENT
+        key: fgt.sdwan.member[{#SNMPINDEX}]
+        history: 14d
+        value_type: CHAR
+        master_item:
+          key: fgt.sdwan.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.101.4.9.2.1.14.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: sdwan
+        - tag: interface
+          value: '{#LABEL}'
+        trends: '0'
+      - uuid: 420c7cdcf3c84133a7e0bbde51cc2008
+        name: SD-WAN {#LABEL} • Member sequence
+        type: DEPENDENT
+        key: fgt.sdwan.seq[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fgt.sdwan.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.101.4.9.2.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: sdwan
+        - tag: interface
+          value: '{#LABEL}'
+      - uuid: 2a9071ad56d54caf8e9a4c691eb35f9b
+        name: SD-WAN {#LABEL} • State
+        type: DEPENDENT
+        key: fgt.sdwan.state[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fgt.sdwan.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.101.4.9.2.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: sdwan
+        - tag: interface
+          value: '{#LABEL}'
+        valuemap:
+          name: SD-WAN health
+      - uuid: 14d7a54414994dc4afdc3c035098bbfb
+        name: SD-WAN {#LABEL} • Latency
+        type: DEPENDENT
+        key: fgt.sdwan.latency[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fgt.sdwan.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.101.4.9.2.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            var m = /^\s*(\d+(?:\.\d+)?|\.\d+)\s*(?:ms)?\s*$/i.exec(value);
+            if (!m) return null;
+            var x=Number(m[1]);
+            return isFinite(x) ? x : null;
+        tags:
+        - tag: component
+          value: sdwan
+        - tag: interface
+          value: '{#LABEL}'
+        units: '!ms'
+      - uuid: 29a7bf8aab454926b583083aac9af298
+        name: SD-WAN {#LABEL} • Jitter
+        type: DEPENDENT
+        key: fgt.sdwan.jitter[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fgt.sdwan.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.101.4.9.2.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            var m = /^\s*(\d+(?:\.\d+)?|\.\d+)\s*(?:ms)?\s*$/i.exec(value);
+            if (!m) return null;
+            var x=Number(m[1]);
+            return isFinite(x) ? x : null;
+        tags:
+        - tag: component
+          value: sdwan
+        - tag: interface
+          value: '{#LABEL}'
+        units: '!ms'
+      - uuid: 258076474c2b486db3612881b387165d
+        name: SD-WAN {#LABEL} • Packet loss
+        type: DEPENDENT
+        key: fgt.sdwan.loss[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fgt.sdwan.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.101.4.9.2.1.9.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: JAVASCRIPT
+          parameters:
+          - |-
+            var m = /^\s*(\d+(?:\.\d+)?|\.\d+)\s*(?:%)?\s*$/i.exec(value);
+            if (!m) return null;
+            var x=Number(m[1]);
+            return isFinite(x) && x<=100 ? x : null;
+        tags:
+        - tag: component
+          value: sdwan
+        - tag: interface
+          value: '{#LABEL}'
+        units: '%'
+      - uuid: 2dc62a15bbd14f358e0a24e1d1732bb0
+        name: SD-WAN {#LABEL} • Probes sent
+        type: DEPENDENT
+        key: fgt.sdwan.send[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fgt.sdwan.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.101.4.9.2.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: sdwan
+        - tag: interface
+          value: '{#LABEL}'
+      - uuid: 5277ed2e7021435091d4dccef28a988a
+        name: SD-WAN {#LABEL} • Replies received
+        type: DEPENDENT
+        key: fgt.sdwan.recv[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fgt.sdwan.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.101.4.9.2.1.8.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: sdwan
+        - tag: interface
+          value: '{#LABEL}'
+      - uuid: 4b5e4e830a9a450fa79ff835905c7146
+        name: SD-WAN {#LABEL} • Available inbound
+        type: DEPENDENT
+        key: fgt.sdwan.in[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fgt.sdwan.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.101.4.9.2.1.11.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1000'
+        tags:
+        - tag: component
+          value: sdwan
+        - tag: interface
+          value: '{#LABEL}'
+        units: bps
+      - uuid: 3a9c404b222845b194161080be7f4d88
+        name: SD-WAN {#LABEL} • Available outbound
+        type: DEPENDENT
+        key: fgt.sdwan.out[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fgt.sdwan.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.101.4.9.2.1.12.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1000'
+        tags:
+        - tag: component
+          value: sdwan
+        - tag: interface
+          value: '{#LABEL}'
+        units: bps
+      trigger_prototypes:
+      - uuid: 45ce0db6c48b4aa283bb8ab886ff2ec0
+        name: SD-WAN {#LABEL} is dead
+        expression: count(/FortiGate standalone by SNMP/fgt.sdwan.state[{#SNMPINDEX}],#2,"eq",1)=2 and nodata(/FortiGate standalone by SNMP/fgt.sdwan.state[{#SNMPINDEX}],2m)=0
+        priority: AVERAGE
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+      - uuid: 2ffce63eb2a44ca0bb7b1b9aca925fae
+        name: SD-WAN {#LABEL} is unavailable
+        expression: count(/FortiGate standalone by SNMP/fgt.sdwan.state[{#SNMPINDEX}],#3,"eq",2)=3 and nodata(/FortiGate standalone by SNMP/fgt.sdwan.state[{#SNMPINDEX}],2m)=0
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+      - uuid: 17ca3cff0b5044cd8facee68fd1ab686
+        name: High SD-WAN latency on {#LABEL}
+        expression: count(/FortiGate standalone by SNMP/fgt.sdwan.state[{#SNMPINDEX}],#3,"eq",0)=3 and nodata(/FortiGate standalone by SNMP/fgt.sdwan.state[{#SNMPINDEX}],2m)=0
+          and count(/FortiGate standalone by SNMP/fgt.sdwan.latency[{#SNMPINDEX}],2m)>=3 and min(/FortiGate standalone by SNMP/fgt.sdwan.latency[{#SNMPINDEX}],#3)>{$FGT.SDWAN.LATENCY.WARN}
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+      - uuid: b9526d2a03434f6fb8ccf8449c20f759
+        name: High SD-WAN jitter on {#LABEL}
+        expression: count(/FortiGate standalone by SNMP/fgt.sdwan.state[{#SNMPINDEX}],#3,"eq",0)=3 and nodata(/FortiGate standalone by SNMP/fgt.sdwan.state[{#SNMPINDEX}],2m)=0
+          and count(/FortiGate standalone by SNMP/fgt.sdwan.jitter[{#SNMPINDEX}],2m)>=3 and min(/FortiGate standalone by SNMP/fgt.sdwan.jitter[{#SNMPINDEX}],#3)>{$FGT.SDWAN.JITTER.WARN}
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+      - uuid: 7e1f3713fb3348a4bf6807bbe14f5179
+        name: High SD-WAN loss on {#LABEL}
+        expression: count(/FortiGate standalone by SNMP/fgt.sdwan.state[{#SNMPINDEX}],#3,"eq",0)=3 and nodata(/FortiGate standalone by SNMP/fgt.sdwan.state[{#SNMPINDEX}],2m)=0
+          and count(/FortiGate standalone by SNMP/fgt.sdwan.loss[{#SNMPINDEX}],2m)>=3 and min(/FortiGate standalone by SNMP/fgt.sdwan.loss[{#SNMPINDEX}],#3)>{$FGT.SDWAN.LOSS.WARN}
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+      - uuid: b874e9360ff1429ba42aa570ce348b6f
+        name: SD-WAN quality missing on live link {#LABEL}
+        expression: count(/FortiGate standalone by SNMP/fgt.sdwan.state[{#SNMPINDEX}],#3,"eq",0)=3 and nodata(/FortiGate standalone by SNMP/fgt.sdwan.state[{#SNMPINDEX}],2m)=0
+          and (nodata(/FortiGate standalone by SNMP/fgt.sdwan.latency[{#SNMPINDEX}],5m)=1 or nodata(/FortiGate standalone by SNMP/fgt.sdwan.jitter[{#SNMPINDEX}],5m)=1
+          or nodata(/FortiGate standalone by SNMP/fgt.sdwan.loss[{#SNMPINDEX}],5m)=1)
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+      graph_prototypes:
+      - uuid: 2031d75da0a64037bb54560f8386c8b5
+        name: FortiGate SD-WAN {#LABEL} (index {#SNMPINDEX}) latency and jitter
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiGate standalone by SNMP
+            key: fgt.sdwan.latency[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: 00896B
+          item:
+            host: FortiGate standalone by SNMP
+            key: fgt.sdwan.jitter[{#SNMPINDEX}]
+      - uuid: a3f67e390068405fb5e22242d2d131c0
+        name: FortiGate SD-WAN {#LABEL} (index {#SNMPINDEX}) packet loss
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiGate standalone by SNMP
+            key: fgt.sdwan.loss[{#SNMPINDEX}]
+      - uuid: c2f87020689a46b8b87a12d6d788d479
+        name: FortiGate SD-WAN {#LABEL} (index {#SNMPINDEX}) available bandwidth
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiGate standalone by SNMP
+            key: fgt.sdwan.in[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: 00896B
+          item:
+            host: FortiGate standalone by SNMP
+            key: fgt.sdwan.out[{#SNMPINDEX}]
+      - uuid: 32543e76e1724c4084f1e440bf8a2bf4
+        name: FortiGate SD-WAN {#LABEL} (index {#SNMPINDEX}) link state
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiGate standalone by SNMP
+            key: fgt.sdwan.state[{#SNMPINDEX}]
+    - uuid: fa1af494316941928bc7bb3daf624a89
+      name: Hardware sensor discovery
+      type: DEPENDENT
+      key: fgt.sensors.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fgt.sensors.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.101.4.3.2.1.2
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.101.4.3.2.1.4
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.4.1.12356.101.4.3.2.1.3
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.4.1.12356.101.4.3.1
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.4.1.12356.101.4.3.1
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 2; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return JSON.stringify(rows);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: ca25250fcfc84a77b1918dcf3a75f70c
+        name: Hardware sensor {#LABEL} • Alarm
+        type: DEPENDENT
+        key: fgt.sensors.alarm[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fgt.sensors.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.101.4.3.2.1.4.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: sensors
+        - tag: interface
+          value: '{#LABEL}'
+        valuemap:
+          name: Sensor alarm
+      - uuid: 92eb27ae421d4718a13c0f74fe3ca68d
+        name: Hardware sensor {#LABEL} • Reading
+        type: DEPENDENT
+        key: fgt.sensors.reading[{#SNMPINDEX}]
+        history: 14d
+        value_type: TEXT
+        master_item:
+          key: fgt.sensors.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.101.4.3.2.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: sensors
+        - tag: interface
+          value: '{#LABEL}'
+        trends: '0'
+      trigger_prototypes:
+      - uuid: 18a80748c71e4687aee71a63472cd7d5
+        name: Hardware sensor {#LABEL} alarm
+        expression: count(/FortiGate standalone by SNMP/fgt.sensors.alarm[{#SNMPINDEX}],#2,"eq",1)=2 and nodata(/FortiGate standalone by SNMP/fgt.sensors.alarm[{#SNMPINDEX}],5m)=0
+        priority: AVERAGE
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+      graph_prototypes:
+      - uuid: b136249eac7c4956949276fdd5a3bae9
+        name: FortiGate Hardware alarm {#LABEL} (index {#SNMPINDEX})
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiGate standalone by SNMP
+            key: fgt.sensors.alarm[{#SNMPINDEX}]
+    - uuid: d2ced0665b41471c9ea2d712adb2c7d3
+      name: FortiGuard contract discovery
+      type: DEPENDENT
+      key: fgt.contracts.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fgt.contracts.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.101.4.6.3.1.2.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.101.4.6.3.1.2.1.2
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.4.1.12356.101.4.6.3.1.1
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.4.1.12356.101.4.6.3.1.1
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 2; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return JSON.stringify(rows);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: ef63fce4a968487d9db00c803fcf31e9
+        name: FortiGuard contract {#LABEL} • Expiry as reported
+        type: DEPENDENT
+        key: fgt.contracts.expiry[{#SNMPINDEX}]
+        history: 14d
+        value_type: TEXT
+        master_item:
+          key: fgt.contracts.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.101.4.6.3.1.2.1.2.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: contracts
+        - tag: interface
+          value: '{#LABEL}'
+        trends: '0'
+    - uuid: a736d61856034d1592f9408de92e6713
+      name: IPsec discovery
+      type: DEPENDENT
+      key: fgt.ipsec.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fgt.ipsec.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.101.12.2.2.1.2
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.101.12.2.2.1.20
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.4.1.12356.101.12.2.2.1.3
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.4.1.12356.101.12.2.2.1.18
+        - '0'
+        - '{#C4}'
+        - 1.3.6.1.4.1.12356.101.12.2.2.1.19
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.4.1.12356.101.12.1.1
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.4.1.12356.101.12.1.1
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 2; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}'] + ' / ' + (r['{#C2}'] || r['{#SNMPINDEX}'])}); }
+          }
+          return JSON.stringify(rows);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: 2a7d197d7e944ef58c1e3c7d42d11a12
+        name: IPsec {#LABEL} • Tunnel state
+        type: DEPENDENT
+        key: fgt.ipsec.state[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fgt.ipsec.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.101.12.2.2.1.20.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: ipsec
+        - tag: interface
+          value: '{#LABEL}'
+        valuemap:
+          name: IPsec state
+      - uuid: 225ba6d390ac44bfa9a357eec2d8a213
+        name: IPsec {#LABEL} • Phase 2
+        type: DEPENDENT
+        key: fgt.ipsec.p2[{#SNMPINDEX}]
+        history: 14d
+        value_type: CHAR
+        master_item:
+          key: fgt.ipsec.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.101.12.2.2.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: ipsec
+        - tag: interface
+          value: '{#LABEL}'
+        trends: '0'
+      - uuid: 49d07f4bde4c41a4b1a474ce9d86e6cf
+        name: IPsec {#LABEL} • Received
+        type: DEPENDENT
+        key: fgt.ipsec.rx[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fgt.ipsec.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.101.12.2.2.1.18.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: ipsec
+        - tag: interface
+          value: '{#LABEL}'
+        units: bps
+      - uuid: 409678c1359f4b539b12392d60d7d559
+        name: IPsec {#LABEL} • Sent
+        type: DEPENDENT
+        key: fgt.ipsec.tx[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fgt.ipsec.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.101.12.2.2.1.19.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: ipsec
+        - tag: interface
+          value: '{#LABEL}'
+        units: bps
+      trigger_prototypes:
+      - uuid: e6925a33451247269a1672269237fca9
+        name: Expected IPsec {#LABEL} is down
+        expression: '{$FGT.IPSEC.ALERT:"{#SNMPINDEX}"}=1 and count(/FortiGate standalone by SNMP/fgt.ipsec.state[{#SNMPINDEX}],#2,"eq",1)=2 and nodata(/FortiGate
+          standalone by SNMP/fgt.ipsec.state[{#SNMPINDEX}],12m)=0'
+        priority: WARNING
+        dependencies:
+        - name: FortiGate SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiGate standalone by SNMP/fgt.uptime,5m)=1
+      graph_prototypes:
+      - uuid: 02f75daea32240779e29e4f5c8a4a80d
+        name: FortiGate IPsec bandwidth {#LABEL} (index {#SNMPINDEX})
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiGate standalone by SNMP
+            key: fgt.ipsec.rx[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: 00896B
+          item:
+            host: FortiGate standalone by SNMP
+            key: fgt.ipsec.tx[{#SNMPINDEX}]
+    - uuid: f1f6ecfac1f34094a6b1388ed6dfefe1
+      name: Antivirus discovery
+      type: DEPENDENT
+      key: fgt.av.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fgt.av.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.101.8.2.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.101.8.2.1.1.2
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 2; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}']}); }
+          }
+          return JSON.stringify(rows);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: df95cac2661e42c49fbeeb02ee3064a6
+        name: Antivirus {#SNMPINDEX} • Detected per second
+        type: DEPENDENT
+        key: fgt.av.detected[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fgt.av.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.101.8.2.1.1.1.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: av
+        - tag: index
+          value: '{#SNMPINDEX}'
+        units: '!events/s'
+      - uuid: b481d0ce294d49369b246c98ca343a34
+        name: Antivirus {#SNMPINDEX} • Blocked per second
+        type: DEPENDENT
+        key: fgt.av.blocked[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fgt.av.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.101.8.2.1.1.2.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: av
+        - tag: index
+          value: '{#SNMPINDEX}'
+        units: '!events/s'
+      graph_prototypes:
+      - uuid: 24db01513c1f4ae1983d02ff4755d4e2
+        name: FortiGate Antivirus events per second (index {#SNMPINDEX})
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiGate standalone by SNMP
+            key: fgt.av.detected[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: 00896B
+          item:
+            host: FortiGate standalone by SNMP
+            key: fgt.av.blocked[{#SNMPINDEX}]
+    - uuid: 804a3506e145407d9613d0956bd82729
+      name: IPS discovery
+      type: DEPENDENT
+      key: fgt.ips.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fgt.ips.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.101.9.2.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.101.9.2.1.1.2
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#ANCHOR}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 2; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}']}); }
+          }
+          return JSON.stringify(rows);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: 5f4e9f375171474ba52f5a2b5ae8c908
+        name: IPS {#SNMPINDEX} • Detected per second
+        type: DEPENDENT
+        key: fgt.ips.detected[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fgt.ips.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.101.9.2.1.1.1.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: ips
+        - tag: index
+          value: '{#SNMPINDEX}'
+        units: '!events/s'
+      - uuid: c37b5b92f15d4793bf80e14448a4ab23
+        name: IPS {#SNMPINDEX} • Blocked per second
+        type: DEPENDENT
+        key: fgt.ips.blocked[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fgt.ips.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.101.9.2.1.1.2.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: ips
+        - tag: index
+          value: '{#SNMPINDEX}'
+        units: '!events/s'
+      graph_prototypes:
+      - uuid: b08575848fff44f9a7ef87c8ed33a382
+        name: FortiGate IPS events per second (index {#SNMPINDEX})
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiGate standalone by SNMP
+            key: fgt.ips.detected[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: 00896B
+          item:
+            host: FortiGate standalone by SNMP
+            key: fgt.ips.blocked[{#SNMPINDEX}]
+    dashboards:
+    - uuid: 310e134693c745daa92dc50fa4642627
+      name: FortiGate overview
+      pages:
+      - name: System
+        widgets:
+        - type: item
+          name: Agent uptime
+          x: '0'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiGate standalone by SNMP
+              key: fgt.uptime
+          - type: INTEGER
+            name: show.0
+            value: '2'
+        - type: item
+          name: Firmware
+          x: '18'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiGate standalone by SNMP
+              key: fgt.version
+          - type: INTEGER
+            name: show.0
+            value: '2'
+        - type: item
+          name: CPU
+          x: '36'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiGate standalone by SNMP
+              key: fgt.cpu
+          - type: INTEGER
+            name: show.0
+            value: '2'
+        - type: item
+          name: Memory
+          x: '54'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiGate standalone by SNMP
+              key: fgt.mem.percent
+          - type: INTEGER
+            name: show.0
+            value: '2'
+        - type: graph
+          x: '0'
+          y: '3'
+          width: '36'
+          height: '6'
+          fields:
+          - type: GRAPH
+            name: graphid.0
+            value:
+              host: FortiGate standalone by SNMP
+              name: FortiGate CPU and memory utilization
+          - type: STRING
+            name: reference
+            value: FGTA0
+        - type: graph
+          x: '36'
+          y: '3'
+          width: '36'
+          height: '6'
+          fields:
+          - type: GRAPH
+            name: graphid.0
+            value:
+              host: FortiGate standalone by SNMP
+              name: FortiGate complete interface rows
+          - type: STRING
+            name: reference
+            value: FGTA1
+        - type: graph
+          x: '0'
+          y: '9'
+          width: '36'
+          height: '6'
+          fields:
+          - type: GRAPH
+            name: graphid.0
+            value:
+              host: FortiGate standalone by SNMP
+              name: FortiGate session counts
+          - type: STRING
+            name: reference
+            value: FG000
+        - type: graph
+          x: '36'
+          y: '9'
+          width: '36'
+          height: '6'
+          fields:
+          - type: GRAPH
+            name: graphid.0
+            value:
+              host: FortiGate standalone by SNMP
+              name: FortiGate session setup per second
+          - type: STRING
+            name: reference
+            value: FG001
+      - name: SD-WAN
+        widgets:
+        - type: item
+          name: Reported pairs
+          x: '0'
+          width: '36'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiGate standalone by SNMP
+              key: fgt.sdwan.advertised
+          - type: INTEGER
+            name: show.0
+            value: '2'
+        - type: item
+          name: Discovered pairs
+          x: '36'
+          width: '36'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiGate standalone by SNMP
+              key: fgt.sdwan.rows
+          - type: INTEGER
+            name: show.0
+            value: '2'
+        - type: graphprototype
+          x: '0'
+          y: '3'
+          width: '36'
+          height: '10'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiGate standalone by SNMP
+              name: FortiGate SD-WAN {#LABEL} (index {#SNMPINDEX}) latency and jitter
+          - type: STRING
+            name: reference
+            value: FG010
+          - type: INTEGER
+            name: columns
+            value: '1'
+          - type: INTEGER
+            name: rows
+            value: '2'
+        - type: graphprototype
+          x: '36'
+          y: '3'
+          width: '36'
+          height: '10'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiGate standalone by SNMP
+              name: FortiGate SD-WAN {#LABEL} (index {#SNMPINDEX}) packet loss
+          - type: STRING
+            name: reference
+            value: FG011
+          - type: INTEGER
+            name: columns
+            value: '1'
+          - type: INTEGER
+            name: rows
+            value: '2'
+        - type: graphprototype
+          x: '0'
+          y: '13'
+          width: '36'
+          height: '10'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiGate standalone by SNMP
+              name: FortiGate SD-WAN {#LABEL} (index {#SNMPINDEX}) available bandwidth
+          - type: STRING
+            name: reference
+            value: FG012
+          - type: INTEGER
+            name: columns
+            value: '1'
+          - type: INTEGER
+            name: rows
+            value: '2'
+        - type: graphprototype
+          x: '36'
+          y: '13'
+          width: '36'
+          height: '10'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiGate standalone by SNMP
+              name: FortiGate SD-WAN {#LABEL} (index {#SNMPINDEX}) link state
+          - type: STRING
+            name: reference
+            value: FG013
+          - type: INTEGER
+            name: columns
+            value: '1'
+          - type: INTEGER
+            name: rows
+            value: '2'
+      - name: Bandwidth
+        widgets:
+        - type: graphprototype
+          x: '0'
+          y: '0'
+          width: '72'
+          height: '15'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiGate standalone by SNMP
+              name: FortiGate bandwidth {#LABEL} (ifIndex {#SNMPINDEX})
+          - type: STRING
+            name: reference
+            value: FGTA2
+          - type: INTEGER
+            name: columns
+            value: '2'
+          - type: INTEGER
+            name: rows
+            value: '3'
+      - name: Errors and discards
+        widgets:
+        - type: graphprototype
+          x: '0'
+          y: '0'
+          width: '72'
+          height: '15'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiGate standalone by SNMP
+              name: FortiGate errors and discards {#LABEL} (ifIndex {#SNMPINDEX})
+          - type: STRING
+            name: reference
+            value: FGTA3
+          - type: INTEGER
+            name: columns
+            value: '2'
+          - type: INTEGER
+            name: rows
+            value: '3'
+      - name: Security
+        widgets:
+        - type: item
+          name: Antivirus rows
+          x: '0'
+          width: '36'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiGate standalone by SNMP
+              key: fgt.av.rows
+          - type: INTEGER
+            name: show.0
+            value: '2'
+        - type: item
+          name: IPS rows
+          x: '36'
+          width: '36'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiGate standalone by SNMP
+              key: fgt.ips.rows
+          - type: INTEGER
+            name: show.0
+            value: '2'
+        - type: graphprototype
+          x: '0'
+          y: '3'
+          width: '36'
+          height: '12'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiGate standalone by SNMP
+              name: FortiGate Antivirus events per second (index {#SNMPINDEX})
+          - type: STRING
+            name: reference
+            value: FG030
+          - type: INTEGER
+            name: columns
+            value: '1'
+          - type: INTEGER
+            name: rows
+            value: '2'
+        - type: graphprototype
+          x: '36'
+          y: '3'
+          width: '36'
+          height: '12'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiGate standalone by SNMP
+              name: FortiGate IPS events per second (index {#SNMPINDEX})
+          - type: STRING
+            name: reference
+            value: FG031
+          - type: INTEGER
+            name: columns
+            value: '1'
+          - type: INTEGER
+            name: rows
+            value: '2'
+      - name: Hardware
+        widgets:
+        - type: item
+          name: Reported sensors
+          x: '0'
+          width: '24'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiGate standalone by SNMP
+              key: fgt.sensors.reported
+          - type: INTEGER
+            name: show.0
+            value: '2'
+        - type: item
+          name: Discovered sensors
+          x: '24'
+          width: '24'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiGate standalone by SNMP
+              key: fgt.sensors.rows
+          - type: INTEGER
+            name: show.0
+            value: '2'
+        - type: item
+          name: Local disks
+          x: '48'
+          width: '24'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiGate standalone by SNMP
+              key: fgt.disk.rows
+          - type: INTEGER
+            name: show.0
+            value: '2'
+        - type: graphprototype
+          x: '0'
+          y: '3'
+          width: '72'
+          height: '12'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiGate standalone by SNMP
+              name: FortiGate Hardware alarm {#LABEL} (index {#SNMPINDEX})
+          - type: STRING
+            name: reference
+            value: FG020
+          - type: INTEGER
+            name: columns
+            value: '2'
+          - type: INTEGER
+            name: rows
+            value: '2'
+      - name: Licensing
+        widgets:
+        - type: item
+          name: Reported contracts
+          x: '0'
+          width: '36'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiGate standalone by SNMP
+              key: fgt.contracts.reported
+          - type: INTEGER
+            name: show.0
+            value: '2'
+        - type: item
+          name: Contracts with expiry text
+          x: '36'
+          width: '36'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiGate standalone by SNMP
+              key: fgt.contracts.rows
+          - type: INTEGER
+            name: show.0
+            value: '2'
+        - type: graph
+          x: '0'
+          y: '3'
+          width: '72'
+          height: '8'
+          fields:
+          - type: GRAPH
+            name: graphid.0
+            value:
+              host: FortiGate standalone by SNMP
+              name: FortiGate contract inventory
+          - type: STRING
+            name: reference
+            value: FG021
+      - name: VPN
+        widgets:
+        - type: item
+          name: Tunnels with an SA
+          x: '0'
+          width: '36'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiGate standalone by SNMP
+              key: fgt.ipsec.reported
+          - type: INTEGER
+            name: show.0
+            value: '2'
+        - type: item
+          name: Discovered tunnel rows
+          x: '36'
+          width: '36'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiGate standalone by SNMP
+              key: fgt.ipsec.rows
+          - type: INTEGER
+            name: show.0
+            value: '2'
+        - type: graphprototype
+          x: '0'
+          y: '3'
+          width: '72'
+          height: '12'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiGate standalone by SNMP
+              name: FortiGate IPsec bandwidth {#LABEL} (index {#SNMPINDEX})
+          - type: STRING
+            name: reference
+            value: FG022
+          - type: INTEGER
+            name: columns
+            value: '2'
+          - type: INTEGER
+            name: rows
+            value: '2'
+  graphs:
+  - uuid: b7f4ca869c274daab629370da83a6cd7
+    name: FortiGate CPU and memory utilization
+    graph_items:
+    - sortorder: '0'
+      color: 1976D2
+      item:
+        host: FortiGate standalone by SNMP
+        key: fgt.cpu
+    - sortorder: '1'
+      color: 00896B
+      item:
+        host: FortiGate standalone by SNMP
+        key: fgt.mem.percent
+  - uuid: 822748aabc184eaa9bc5e7f28f1fda5b
+    name: FortiGate complete interface rows
+    graph_items:
+    - sortorder: '0'
+      color: 1976D2
+      item:
+        host: FortiGate standalone by SNMP
+        key: fgt.state.rows
+    - sortorder: '1'
+      color: 00896B
+      item:
+        host: FortiGate standalone by SNMP
+        key: fgt.traffic.rows
+    - sortorder: '2'
+      color: CE6836
+      item:
+        host: FortiGate standalone by SNMP
+        key: fgt.quality.rows
+  - uuid: 2245d7489c6944a9a9a623ae960969fb
+    name: FortiGate session counts
+    graph_items:
+    - sortorder: '0'
+      color: 1976D2
+      item:
+        host: FortiGate standalone by SNMP
+        key: fgt.sessions
+    - sortorder: '1'
+      color: 00896B
+      item:
+        host: FortiGate standalone by SNMP
+        key: fgt.sessions.npu
+    - sortorder: '2'
+      color: CE6836
+      item:
+        host: FortiGate standalone by SNMP
+        key: fgt.sessions.ipv6
+  - uuid: c48ca9d8e86d4130844561242c3ca5aa
+    name: FortiGate session setup per second
+    graph_items:
+    - sortorder: '0'
+      color: 1976D2
+      item:
+        host: FortiGate standalone by SNMP
+        key: fgt.rate.1
+    - sortorder: '1'
+      color: 00896B
+      item:
+        host: FortiGate standalone by SNMP
+        key: fgt.rate.10
+  - uuid: 2b43419da3a84a9d8a330b80e3081742
+    name: FortiGate contract inventory
+    graph_items:
+    - sortorder: '0'
+      color: 1976D2
+      item:
+        host: FortiGate standalone by SNMP
+        key: fgt.contracts.reported
+    - sortorder: '1'
+      color: 00896B
+      item:
+        host: FortiGate standalone by SNMP
+        key: fgt.contracts.rows

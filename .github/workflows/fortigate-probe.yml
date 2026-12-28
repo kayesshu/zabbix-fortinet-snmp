@@ -1,10 +1,12 @@
-name: Check FortiGate capability probe
+name: Check FortiGate template and probe
 on:
   push:
     branches: [fortigate-probe, main]
     paths:
       - 'tools/probe_fortigate.py'
       - 'tests/test_fortigate.py'
+      - 'tests/test_fortigate_template.py'
+      - 'templates/fortigate.yaml'
       - '.github/workflows/fortigate-probe.yml'
 permissions:
   contents: read

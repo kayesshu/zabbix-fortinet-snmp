@@ -1,7 +1,7 @@
 # Fortinet SNMP monitoring for Zabbix 7.4
 
 - **FortiSwitch** · [Stable 1.0.0 downloads](#downloads)
-- **FortiGate 90G** · [Read-only SD-WAN capability probe and local MIB check](docs/fortigate.md) · [Download Python script](https://raw.githubusercontent.com/kayesshu/zabbix-fortinet-snmp/main/tools/probe_fortigate.py)
+- **FortiGate standalone** · [0.1.0 pilot YAML](https://raw.githubusercontent.com/kayesshu/zabbix-fortinet-snmp/main/templates/fortigate.yaml) · [Installation and SD-WAN guide](docs/fortigate.md) · [Capability probe](tools/probe_fortigate.py)
 
 ## FortiSwitch by SNMP
 
@@ -54,6 +54,6 @@ The YAML uses numeric OIDs. Production polling requires no Python, shell scripts
 
 Targeting FortiSwitchOS 7.x. Imported, reimported, linked and exercised against **Zabbix 7.4.14** and a loopback SNMPv2c simulator. The single template passed operator acceptance on three physical switches using SNMPv2c. See [test details](docs/testing.md) for what was measured. Exact firmware, model and SNMP views affect availability. Direct polling of the switch is required. FortiGate controller tables use different indexes and OIDs.
 
-The 1.0.0 release covers FortiSwitch. FortiGate is in the inventory phase. Contributions should include a model, firmware, Zabbix version and a sanitized capability report. Keep credentials, raw walks, addresses, device serials, real interface labels, configuration exports and proprietary MIB files out of issues and commits.
+The 1.0.0 release covers FortiSwitch. The FortiGate pilot is available separately on main. Contributions should include a model, firmware, Zabbix version and a sanitized capability report. Keep credentials, raw walks, addresses, device serials, real interface labels, configuration exports and proprietary MIB files out of issues and commits.
 
 This is an independent community project. Fortinet and Zabbix are trademarks of their respective owners.
