@@ -75,7 +75,7 @@ class ExtenderTests(unittest.TestCase):
     def test_isolation(self):
         self.assertEqual(T["template"], "FortiExtender by SNMP")
         masters = {i["key"] for i in T["items"] if i["type"] == "SNMP_AGENT"}
-        self.assertEqual(len(masters), 10)
+        self.assertEqual(len(masters), 13)
         self.assertEqual(len(T["discovery_rules"]), 5)
         self.assertEqual({i.get("inventory_link") for i in T["items"] if "inventory_link" in i},
                          {"NAME", "TYPE", "VENDOR", "OS", "OS_FULL", "SERIALNO_A", "MODEL"})
@@ -99,21 +99,37 @@ class ExtenderTests(unittest.TestCase):
         allowed = {2, 7, 16, 22, 23, 26, 27, 28, 29, 30, 32, 33, 35, 37, 38, 39}
         self.assertEqual(set(ext.RADIO.values()), allowed)
         self.assertEqual(set(ext.DATA.values()), {2, 3, 6, 7, 8, 9})
-        walk = next(i for i in T["items"] if i["key"] == "fex.modem.walk")
-        self.assertEqual(walk["history"], "0")
-        roots = walk["snmp_oid"][5:-1].split(",")
-        self.assertEqual(set(roots[1:]), {ext.MODEM + "." + str(n) for n in (2, 32, 22, 29, 30, 28, 33, 37)})
         self.assertEqual(len(T["dashboards"][0]["pages"]), 4)
         masters = {i["key"]: i for i in T["items"] if i["type"] == "SNMP_AGENT"}
         for item in masters.values():
             self.assertLessEqual(len(item["snmp_oid"]), 512)
-        def roots_of(suffix):
-            return set(masters["fex." + suffix + ".walk"]["snmp_oid"][5:-1].split(",")[1:])
-        self.assertEqual(roots_of("modem") | roots_of("details"),
-                         {ext.MODEM + "." + str(n) for n in allowed})
-        self.assertEqual(roots_of("usage"), {ext.USAGE + "." + str(n) for n in ext.DATA.values()})
-        self.assertNotIn(ext.SCALARS["fnSysSerial"][0], roots_of("inventory"))
-        self.assertIn(ext.SCALARS["fextInfoSN"][0], roots_of("inventory"))
+        for group, base, columns in (("modem", ext.MODEM, allowed),
+                                     ("usage", ext.USAGE, set(ext.DATA.values()))):
+            walk = masters["fex." + group + ".walk"]
+            self.assertEqual(walk["history"], "0")
+            self.assertEqual(walk["snmp_oid"], "walk[" + base + ".2]")
+            rule = next(d for d in T["discovery_rules"] if d["key"] == "fex." + group + ".discovery")
+            self.assertEqual(rule["master_item"]["key"], walk["key"])
+            self.assertEqual(rule["preprocessing"][0]["parameters"][1], base + ".2")
+            expected = {"get[" + base + "." + str(n) + ".{#SNMPINDEX}]" for n in columns - {2}}
+            self.assertEqual({i["snmp_oid"] for i in rule["item_prototypes"]}, expected)
+            for proto in rule["item_prototypes"]:
+                self.assertEqual(proto["type"], "SNMP_AGENT")
+                self.assertNotIn("master_item", proto)
+                self.assertIn(proto["delay"], ["1m", "2m", "5m"])
+
+    def test_inventory_scalar_gets(self):
+        items = {i["key"]: i for i in T["items"]}
+        self.assertNotIn("fex.details.walk", items)
+        self.assertNotIn("fex.inventory.walk", items)
+        self.assertEqual(items["fex.name"]["snmp_oid"], "get[1.3.6.1.2.1.1.5.0]")
+        for key, name in (("serial", "fextInfoSN"), ("inventory.image", "fextInfoImage"),
+                          ("inventory.model", "fextInfoModel"), ("firmware", "fextInfoVERSION")):
+            item = items["fex." + key]
+            self.assertEqual(item["snmp_oid"], "get[" + ext.SCALARS[name][0] + ".0]")
+            self.assertEqual(item["delay"], "1h")
+        for key in ("fex.version", "fex.inventory.os"):
+            self.assertEqual(items[key]["master_item"]["key"], "fex.inventory.image")
 
     @unittest.skipUnless(shutil.which("node"), "JavaScript checks require Node.js")
     def test_discovery_fallbacks(self):

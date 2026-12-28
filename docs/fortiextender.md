@@ -1,8 +1,8 @@
-# FortiExtender by SNMP · 0.2.0 pilot
+# FortiExtender by SNMP · 0.3.0 pilot
 
 This single template targets a directly polled FortiExtender 101G on Zabbix 7.4. Test the device first. Firmware and the allowed SNMP view determine whether the vendor tables work. The public [FORTINET-FORTIEXTENDER-MIB](https://github.com/librenms/librenms/blob/090611f6c1add1d14bef94d7ad1eeac9e6ee9288/mibs/fortinet/FORTINET-FORTIEXTENDER-MIB) is dated April 2020 and has no explicit 101G model entry.
 
-A 101G probe on 7.6.5 build 520 reported product suffix `.121.200.1013`, one modem, one usage row and nine rows in each status and quality column. The SNMPv2c view returned no ifName, ifHighSpeed, high-capacity octets or fnSysSerial. The vendor serial fextInfoSN worked. Probe 0.2.1 confirmed that all nine indexes had ifDescr, ifSpeed, ifInOctets and ifOutOctets. The template selects these automatically. The four missing ifXTable columns are expected on this profile. These results confirm SNMP coverage. Collection on the physical host in Zabbix still needs verification.
+A 101G probe on 7.6.5 build 520 reported product suffix `.121.200.1013`, one modem, one usage row and nine rows in each status and quality column. The SNMPv2c view returned no ifName, ifHighSpeed, high-capacity octets or fnSysSerial. The vendor serial fextInfoSN worked. Probe 0.2.1 confirmed that all nine indexes had ifDescr, ifSpeed, ifInOctets and ifOutOctets. The template selects these automatically. The four missing ifXTable columns are expected on this profile. The 0.2.0 pilot discovered 81 interface items with fresh traffic samples in both directions. The cellular and inventory changes in 0.3.0 need physical verification.
 
 ## 1. Check the SNMP view
 
@@ -37,21 +37,33 @@ python3 tools/probe_fortiextender.py --mib-only --mibs FORTINET-CORE-MIB.mib FOR
 
 ## 2. Pilot one host
 
-When the core checks pass, import [fortiextender.yaml](../templates/fortiextender.yaml) with **Delete missing** off. Use one test host with the same SNMP interface settings as the probe. Start with max repetitions 5 and keep pilot notifications out of production actions. Link **FortiExtender by SNMP** once. For an existing 0.1.0 pilot, back up changes, enable **Create new** and **Update existing**, then verify the traffic interval and minimum macros. Avoid linking older templates with overlapping keys or inventory fields to the same host. No external scripts or MIB files are needed for polling.
+When the core checks pass, import [fortiextender.yaml](../templates/fortiextender.yaml) with **Delete missing** off. Use one test host with the same SNMP interface settings as the probe. Start with max repetitions 5 and keep pilot notifications out of production actions. Link **FortiExtender by SNMP** once. Back up local changes before updating a pilot. Avoid linking older templates with overlapping keys or inventory fields to the same host. No external scripts or MIB files are needed for polling.
 
-Ten scheduled SNMP items feed five discovery rules and one dashboard with four pages. Each walk can use multiple packets.
+### Upgrade from 0.2.0
+
+1. Save the **Info** messages for the four failed walks before importing. Keep private details local. Export any customized template for rollback.
+2. Update the existing template in place with **Update existing** and **Create new** enabled. Keep **Delete missing** off and the existing host link intact. This updates all linked pilot hosts. Confirm vendor version `7.4-0.3.0`.
+3. On the host, run **Execute now** for `fex.modem.walk` and `fex.usage.walk` to discover the two independent indexes. Trigger the hourly inventory checks listed below for an early refresh. Leave the working interface settings unchanged.
+4. Allow 10–15 minutes and run the updated verification SQL. If either index walk still fails, inspect the specific Info message. The probe used one repetition on these two columns. For a controlled test, temporarily set max repetitions to 1 on this pilot interface, repeat the two checks and restore the original value. This setting also affects the working interface walks and can increase traffic. Avoid server-wide changes.
+
+The two former raw items `fex.inventory.walk` and `fex.details.walk` reuse their UUIDs as `fex.inventory.image` and `fex.firmware`. Name, serial and model now use independent GETs. Modem and usage discovery each walk just the label column. Fifteen modem metrics and five usage metrics use individual GETs with their own discovered indexes. This isolates errors to the affected item. A failed index walk can still block its discovery.
+
+### Polling schedule
+
+Thirteen base SNMP items feed five discovery rules and one dashboard with four pages. Each modem adds 15 scheduled checks and each usage row adds 5. Direct item counts include those discovered checks. Each walk can use multiple packets.
 
 | Collection | Interval | Expected values |
 |---|---|---|
 | Agent uptime and vendor system data | 1 min | sysUpTime, CPU and memory as reported, uptime text |
 | Interface state and quality | 1 min | Administrative and operational state, errors and discards per second |
 | Traffic | 15 s | 64-bit or 32-bit counter pairs in bits/s and optional link speed |
+| Modem and usage index discovery | 5 min | Separate label columns, no hard-coded row numbers |
 | Modem | 1 min | Connection state, reconnect count, temperature text, RSSI and RSRP in dBm, RSRQ and SINR in dB |
 | Modem details | 2 min | SIM slot, service, band, bandwidth, signal strength, uptime, activation and roaming |
 | Data usage | 5 min | Separate usage index, slot, MB, percentage, raw plan value and overage setting |
 | Object ID and inventory | 1 hour | Type, Name, Vendor, Model, Serial number A, OS and OS (Full details) |
 
-Set the host's **Inventory → Automatic** only after checking for existing values and competing mappings. Run **Execute now** on `fex.objectid` and `fex.inventory.walk` to refresh early. The template stores device identity including the serial in Zabbix. Restrict access accordingly.
+Set the host's **Inventory → Automatic** only after checking for existing values and competing mappings. Run **Execute now** on `fex.objectid`, `fex.name`, `fex.serial`, `fex.inventory.model` and `fex.inventory.image` to refresh all mapped fields early. The separate `fex.firmware` item stores the vendor version string for comparison. The template stores device identity including the serial in Zabbix. Restrict access accordingly.
 
 Only available fields populate. Unrecognized radio values are discarded. Temperature and signal strength retain their reported scale. Usage MB is a gauge. A value such as 12.5% is stored as 12.5. Modem and usage indexes can differ. No signal or CPU thresholds are assumed. The modem discovery count uses modem labels. The probe's complete modem count also requires connection state.
 
@@ -69,17 +81,17 @@ Allow at least two polling cycles after discovery. Compare `fex.*.rows` with the
 mysql --table --database=zabbix < tools/verify-fortiextender.sql
 ```
 
-Expect 10 direct checks, 5 discovery rules and zero unsupported items. Counts of discovered items depend on the device. Check for stale values or missing modem samples. Only set `{$FEX.MODEM.MIN}` to 1 after confirming a persistent modem row. State and quality minima default to 1. The traffic minimum defaults to 0. Enable link-down alerts per required interface using a contextual override such as `{$FEX.LINK.ALERT:"port1"}` set to 1. Keep the existing monitoring active until acceptance. Disable the separate pilot host to stop testing without deleting history.
+Expect 13 base SNMP checks, 5 discovery rules and zero unsupported items. Counts of discovered items depend on the device. Check for stale values or missing modem samples. Only set `{$FEX.MODEM.MIN}` to 1 after confirming a persistent modem row. State and quality minima default to 1. The traffic minimum defaults to 0. Enable link-down alerts per required interface using a contextual override such as `{$FEX.LINK.ALERT:"port1"}` set to 1. Keep the existing monitoring active until acceptance. Disable the separate pilot host to stop testing without deleting history.
 
 ### When Latest data shows only base items
 
-This template has 25 base items. Clear the name and tag filters, check pagination and refresh Latest data. The eight raw walks have history disabled. Their blank Last check and Last value columns are expected. For example, current CPU and memory values demonstrate that System status raw walk supplied data. The question marks beside item names open descriptions.
+This template has 25 base items. Clear the name and tag filters, check pagination and refresh Latest data. The six walks and the System image source item have history disabled. Their blank Last check and Last value columns are expected. For example, current CPU and memory values demonstrate that System status raw walk supplied data. The question marks beside item names open descriptions.
 
-Use the five stored counts to check discovery. If they remain blank, select **Data collection → Hosts → Items** for the test host. Filter by the name `raw walk`, select the eight SNMP items and choose **Execute now** once. Check **Discovery** for this host and review the Info column on items and discovery rules. Allow the next scheduled polls to populate newly discovered items. The usage walk runs every 5 minutes. Rates need two counter samples.
+Use the five stored counts to check discovery. If they remain blank, select **Data collection → Hosts → Items** for the test host. Filter by the name `walk`, select the six SNMP items and choose **Execute now** once. Check **Discovery** for this host and review the Info column on items and discovery rules. Allow the next scheduled polls to populate newly discovered items. The usage walk runs every 5 minutes. Rates need two counter samples.
 
 - The SQL check lists the walk, discovery rule and count item states together. A normal state alone does not establish that Zabbix has received data. A NULL last value means no count was stored in the last 15 minutes. A zero is a stored count with no qualifying rows.
 - If a walk is unsupported, check its Info message first. If counts are positive but no items appear, check the discovery rule's Info message and filters. Avoid sharing raw walk contents, credentials or device identifiers.
-- Inventory type and vendor come from Model object ID. The other five fields come from Platform inventory raw walk, which runs hourly. The SQL report checks both sources without printing values. Check **Inventory → Automatic** if the items have fresh values and inventory remains empty.
+- Inventory type and vendor come from Model object ID. Model, name and serial use their own GETs. System image source supplies both OS fields. If only OS is blank, check whether the image contains a dotted version number. The SQL report checks source freshness without printing inventory values. Check **Inventory → Automatic** if the items have fresh values and inventory remains empty.
 
 ### 101G verification checklist
 
@@ -87,26 +99,19 @@ These expectations assume a single modem, a single usage row, all nine interface
 
 | Check after 10–15 minutes | Expected |
 |---|---|
-| Direct SNMP checks / discovery rules | 10 / 5 |
+| Direct SNMP checks / discovery rules | 33 (13 base + 20 discovered) / 5 |
 | State / traffic / quality rows | 9 / 9 / 9 |
 | Modem / usage rows | 1 / 1 |
 | Discovered items | 101 (18 state, 27 traffic, 36 quality, 15 modem, 5 usage) |
 | Unsupported / missing runtime state | 0 / 0 |
 | RX and TX | 32-bit counters, 9 fresh interfaces per direction in 5 minutes |
 | Link speed | 9 fresh samples by interface. Review zero or maximum gauge values before using percentage alerts. |
-| Automatic inventory | 7 linked fields. Check all seven populated flags after the first hourly inventory poll or execute both inventory checks manually. |
+| Automatic inventory | 7 linked fields. Check all seven populated flags after the first hourly inventory poll or execute the five inventory sources manually. |
 
 Compare a busy port's rates and modem readings with the device. Inspect the dashboard and server log. If all nine interfaces and the modem are expected to persist, set the host overrides `{$FEX.STATE.MIN}`, `{$FEX.TRAFFIC.MIN}` and `{$FEX.QUALITY.MIN}` to 9 and `{$FEX.MODEM.MIN}` to 1 after verification. Lower the minimums for transient interfaces. Keep per-link alerts limited to links expected to stay up.
 
 ## Lab evidence
 
-Zabbix 7.4.14 accepted fresh import, reimport and upgrade from 0.1.0. Accelerated SNMPv2c polling produced the following results with synthetic data. The 32-bit case matches the 101G column coverage with synthetic addresses, labels and measurements. The no-traffic case tests an additional fallback when no octet counters are available.
+Zabbix 7.4.14 accepted fresh import, reimport and upgrade from 0.2.0. With accelerated polling on synthetic SNMPv2c data, the server produced 101 discovered items, zero unsupported checks, seven inventory fields and fresh modem, data usage and traffic readings. The modem and usage rows had different indexes.
 
-| Test profile | State | Quality | Traffic | Modems | Usage rows | Discovered items | Unsupported |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| 64-bit, two modems | 5 | 5 | 5 | 2 | 1 | 80 | 0 |
-| 64-bit, no vendor data | 5 | 5 | 5 | 0 | 0 | 45 | 0 |
-| 32-bit, no ifName or CORE serial | 9 | 9 | 9 | 1 | 1 | 101 | 0 |
-| No octet counters or vendor data | 9 | 9 | 0 | 0 | 0 | 54 | 0 |
-
-Tests checked signed radio readings, 12.5% usage, rates in both directions, link speed scaling, index fallback and automatic inventory using an FXE11G 7.6.5 build 520 image string. Verify the imported template on the physical device before retiring existing checks.
+A second test deliberately returned SNMP genError on wide vendor polling by rejecting bulk requests for the inventory scalars and non-label cellular columns. The old template produced 81 discovered items and the same 13 unsupported keys as the field report. The 0.3.0 upgrade against that same simulation restored all 20 cellular and usage items and preserved all 81 interface item IDs. This tests one possible failure mode. The device's own error text is needed to diagnose the original failure.

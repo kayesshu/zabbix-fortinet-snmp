@@ -270,11 +270,11 @@ zabbix_export:
         - name: FortiExtender SNMP uptime missing for 5 minutes
           expression: nodata(/FortiExtender by SNMP/fex.uptime,5m)=1
     - uuid: ee8f81c17ab84719b6145e38f8b42f4b
-      name: Platform inventory raw walk
+      name: System image source
       type: SNMP_AGENT
-      key: fex.inventory.walk
+      key: fex.inventory.image
       delay: 1h
-      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.2.1.1.5,1.3.6.1.4.1.12356.121.21.1.1.1,1.3.6.1.4.1.12356.121.21.1.1.3,1.3.6.1.4.1.12356.121.21.1.1.5,1.3.6.1.4.1.12356.121.21.1.1.9]
+      snmp_oid: get[1.3.6.1.4.1.12356.121.21.1.1.1.0]
       history: '0'
       trends: '0'
       value_type: TEXT
@@ -284,16 +284,9 @@ zabbix_export:
     - uuid: 0e402d416c5442c0b6d272878738512c
       key: fex.name
       name: System name
-      type: DEPENDENT
-      master_item:
-        key: fex.inventory.walk
+      type: SNMP_AGENT
       value_type: CHAR
       preprocessing:
-      - type: SNMP_WALK_VALUE
-        parameters:
-        - 1.3.6.1.2.1.1.5.0
-        - '0'
-        error_handler: DISCARD_VALUE
       - type: MATCHES_REGEX
         parameters:
         - \S
@@ -304,19 +297,14 @@ zabbix_export:
         value: inventory
       trends: '0'
       inventory_link: NAME
+      snmp_oid: get[1.3.6.1.2.1.1.5.0]
+      delay: 1h
     - uuid: c66cc24fdfce47c9bc98ecb078aca447
       key: fex.serial
       name: Serial number
-      type: DEPENDENT
-      master_item:
-        key: fex.inventory.walk
+      type: SNMP_AGENT
       value_type: CHAR
       preprocessing:
-      - type: SNMP_WALK_VALUE
-        parameters:
-        - 1.3.6.1.4.1.12356.121.21.1.1.5.0
-        - '0'
-        error_handler: DISCARD_VALUE
       - type: NOT_MATCHES_REGEX
         parameters:
         - (?i)^\s*(?:unknown|none|n/a|0+|no such .*)?\s*$
@@ -327,38 +315,19 @@ zabbix_export:
         value: inventory
       trends: '0'
       inventory_link: SERIALNO_A
+      snmp_oid: get[1.3.6.1.4.1.12356.121.21.1.1.5.0]
+      delay: 1h
     - uuid: f24565bbf9d1494cad1b04b5cd563c72
       key: fex.version
       name: System image
       type: DEPENDENT
       master_item:
-        key: fex.inventory.walk
+        key: fex.inventory.image
       value_type: CHAR
       preprocessing:
-      - type: SNMP_WALK_TO_JSON
+      - type: NOT_MATCHES_REGEX
         parameters:
-        - '{#C0}'
-        - 1.3.6.1.4.1.12356.121.21.1.1.1
-        - '0'
-        - '{#C1}'
-        - 1.3.6.1.4.1.12356.121.21.1.1.9
-        - '0'
-        - '{#KEEP}'
-        - 1.3.6.1.2.1.1.2
-        - '0'
-        error_handler: DISCARD_VALUE
-      - type: JAVASCRIPT
-        parameters:
-        - |-
-          var rows = JSON.parse(value);
-          for (var i = 0; i < rows.length; i++) {
-              if (String(rows[i]['{#SNMPINDEX}']) !== '0') continue;
-              for (var n = 0; n < 2; n++) {
-                  var s = String(rows[i]['{#C' + n + '}'] || '').trim();
-                  if (s && !/^(?:unknown|none|n\/a|0+|no such .*)$/i.test(s)) return s;
-              }
-          }
-          return null;
+        - (?i)^\s*(?:unknown|none|n/a|0+|no such .*)?\s*$
         error_handler: DISCARD_VALUE
       history: 14d
       tags:
@@ -371,33 +340,12 @@ zabbix_export:
       name: Operating system
       type: DEPENDENT
       master_item:
-        key: fex.inventory.walk
+        key: fex.inventory.image
       value_type: CHAR
       preprocessing:
-      - type: SNMP_WALK_TO_JSON
+      - type: NOT_MATCHES_REGEX
         parameters:
-        - '{#C0}'
-        - 1.3.6.1.4.1.12356.121.21.1.1.1
-        - '0'
-        - '{#C1}'
-        - 1.3.6.1.4.1.12356.121.21.1.1.9
-        - '0'
-        - '{#KEEP}'
-        - 1.3.6.1.2.1.1.2
-        - '0'
-        error_handler: DISCARD_VALUE
-      - type: JAVASCRIPT
-        parameters:
-        - |-
-          var rows = JSON.parse(value);
-          for (var i = 0; i < rows.length; i++) {
-              if (String(rows[i]['{#SNMPINDEX}']) !== '0') continue;
-              for (var n = 0; n < 2; n++) {
-                  var s = String(rows[i]['{#C' + n + '}'] || '').trim();
-                  if (s && !/^(?:unknown|none|n\/a|0+|no such .*)$/i.test(s)) return s;
-              }
-          }
-          return null;
+        - (?i)^\s*(?:unknown|none|n/a|0+|no such .*)?\s*$
         error_handler: DISCARD_VALUE
       - type: REGEX
         parameters:
@@ -413,16 +361,9 @@ zabbix_export:
     - uuid: feda2dd612514ae9bd522f14178a3fa8
       key: fex.inventory.model
       name: Model
-      type: DEPENDENT
-      master_item:
-        key: fex.inventory.walk
+      type: SNMP_AGENT
       value_type: CHAR
       preprocessing:
-      - type: SNMP_WALK_VALUE
-        parameters:
-        - 1.3.6.1.4.1.12356.121.21.1.1.3.0
-        - '0'
-        error_handler: DISCARD_VALUE
       - type: MATCHES_REGEX
         parameters:
         - \S
@@ -433,6 +374,8 @@ zabbix_export:
         value: inventory
       trends: '0'
       inventory_link: MODEL
+      snmp_oid: get[1.3.6.1.4.1.12356.121.21.1.1.3.0]
+      delay: 1h
     - uuid: 80038616d4094a9e961e576821b19de0
       key: fex.inventory.type
       name: Inventory type
@@ -536,11 +479,11 @@ zabbix_export:
         value: system
       trends: '0'
     - uuid: bb70e236a8654caa9da6fa1fb3abdf8b
-      name: Modem status and signal raw walk
+      name: Modem index walk
       type: SNMP_AGENT
       key: fex.modem.walk
-      delay: 1m
-      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.4.1.12356.121.21.3.1.1.2,1.3.6.1.4.1.12356.121.21.3.1.1.32,1.3.6.1.4.1.12356.121.21.3.1.1.22,1.3.6.1.4.1.12356.121.21.3.1.1.29,1.3.6.1.4.1.12356.121.21.3.1.1.30,1.3.6.1.4.1.12356.121.21.3.1.1.28,1.3.6.1.4.1.12356.121.21.3.1.1.33,1.3.6.1.4.1.12356.121.21.3.1.1.37]
+      delay: 5m
+      snmp_oid: walk[1.3.6.1.4.1.12356.121.21.3.1.1.2]
       history: '0'
       trends: '0'
       value_type: TEXT
@@ -559,9 +502,6 @@ zabbix_export:
         parameters:
         - '{#MODEM}'
         - 1.3.6.1.4.1.12356.121.21.3.1.1.2
-        - '0'
-        - '{#KEEP}'
-        - 1.3.6.1.2.1.1.2
         - '0'
         error_handler: DISCARD_VALUE
       - type: JAVASCRIPT
@@ -592,23 +532,23 @@ zabbix_export:
         - name: FortiExtender SNMP uptime missing for 5 minutes
           expression: nodata(/FortiExtender by SNMP/fex.uptime,5m)=1
     - uuid: d19b64bba390495aae288d4f402f96c0
-      name: Modem details raw walk
+      name: Firmware version (reported)
       type: SNMP_AGENT
-      key: fex.details.walk
-      delay: 2m
-      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.4.1.12356.121.21.3.1.1.7,1.3.6.1.4.1.12356.121.21.3.1.1.16,1.3.6.1.4.1.12356.121.21.3.1.1.26,1.3.6.1.4.1.12356.121.21.3.1.1.27,1.3.6.1.4.1.12356.121.21.3.1.1.35,1.3.6.1.4.1.12356.121.21.3.1.1.38,1.3.6.1.4.1.12356.121.21.3.1.1.39,1.3.6.1.4.1.12356.121.21.3.1.1.23]
-      history: '0'
+      key: fex.firmware
+      delay: 1h
+      snmp_oid: get[1.3.6.1.4.1.12356.121.21.1.1.9.0]
+      history: 14d
       trends: '0'
-      value_type: TEXT
+      value_type: CHAR
       tags:
       - tag: component
-        value: raw
+        value: inventory
     - uuid: 07b6f31c27f64906b61ef669d2044d41
-      name: Data usage raw walk
+      name: Data usage index walk
       type: SNMP_AGENT
       key: fex.usage.walk
       delay: 5m
-      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.4.1.12356.121.21.3.3.1.2,1.3.6.1.4.1.12356.121.21.3.3.1.3,1.3.6.1.4.1.12356.121.21.3.3.1.6,1.3.6.1.4.1.12356.121.21.3.3.1.7,1.3.6.1.4.1.12356.121.21.3.3.1.8,1.3.6.1.4.1.12356.121.21.3.3.1.9]
+      snmp_oid: walk[1.3.6.1.4.1.12356.121.21.3.3.1.2]
       history: '0'
       trends: '0'
       value_type: TEXT
@@ -627,9 +567,6 @@ zabbix_export:
         parameters:
         - '{#MODEM}'
         - 1.3.6.1.4.1.12356.121.21.3.3.1.2
-        - '0'
-        - '{#KEEP}'
-        - 1.3.6.1.2.1.1.2
         - '0'
         error_handler: DISCARD_VALUE
       - type: JAVASCRIPT
@@ -657,7 +594,7 @@ zabbix_export:
       value: Fortinet
     vendor:
       name: Community
-      version: 7.4-0.2.0
+      version: 7.4-0.3.0
     macros:
     - macro: '{$FEX.IF.MATCHES}'
       value: ^.+$
@@ -1195,9 +1132,6 @@ zabbix_export:
         - '{#MODEM}'
         - 1.3.6.1.4.1.12356.121.21.3.1.1.2
         - '0'
-        - '{#KEEP}'
-        - 1.3.6.1.2.1.1.2
-        - '0'
         error_handler: DISCARD_VALUE
       - type: JAVASCRIPT
         parameters:
@@ -1216,34 +1150,21 @@ zabbix_export:
       - uuid: 34b674ec68a84239b5c83c54ea52eaab
         key: fex.modem.state[{#SNMPINDEX}]
         name: Modem {#SNMPINDEX} • Connection state
-        type: DEPENDENT
-        master_item:
-          key: fex.modem.walk
+        type: SNMP_AGENT
         value_type: CHAR
-        preprocessing:
-        - type: SNMP_WALK_VALUE
-          parameters:
-          - 1.3.6.1.4.1.12356.121.21.3.1.1.32.{#SNMPINDEX}
-          - '0'
-          error_handler: DISCARD_VALUE
         history: 14d
         tags:
         - tag: component
           value: modem
         trends: '0'
+        snmp_oid: get[1.3.6.1.4.1.12356.121.21.3.1.1.32.{#SNMPINDEX}]
+        delay: 1m
       - uuid: 5da33e6861a34117b19dfb02361a8456
         key: fex.modem.rssi[{#SNMPINDEX}]
         name: Modem {#SNMPINDEX} • RSSI
-        type: DEPENDENT
-        master_item:
-          key: fex.modem.walk
+        type: SNMP_AGENT
         value_type: FLOAT
         preprocessing:
-        - type: SNMP_WALK_VALUE
-          parameters:
-          - 1.3.6.1.4.1.12356.121.21.3.1.1.22.{#SNMPINDEX}
-          - '0'
-          error_handler: DISCARD_VALUE
         - type: REGEX
           parameters:
           - (?i)^\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*(?:dBm)?\s*$
@@ -1254,19 +1175,14 @@ zabbix_export:
         - tag: component
           value: modem
         units: dBm
+        snmp_oid: get[1.3.6.1.4.1.12356.121.21.3.1.1.22.{#SNMPINDEX}]
+        delay: 1m
       - uuid: f95860ed27034abc9de604b18ce6001e
         key: fex.modem.rsrp[{#SNMPINDEX}]
         name: Modem {#SNMPINDEX} • RSRP
-        type: DEPENDENT
-        master_item:
-          key: fex.modem.walk
+        type: SNMP_AGENT
         value_type: FLOAT
         preprocessing:
-        - type: SNMP_WALK_VALUE
-          parameters:
-          - 1.3.6.1.4.1.12356.121.21.3.1.1.29.{#SNMPINDEX}
-          - '0'
-          error_handler: DISCARD_VALUE
         - type: REGEX
           parameters:
           - (?i)^\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*(?:dBm)?\s*$
@@ -1277,19 +1193,14 @@ zabbix_export:
         - tag: component
           value: modem
         units: dBm
+        snmp_oid: get[1.3.6.1.4.1.12356.121.21.3.1.1.29.{#SNMPINDEX}]
+        delay: 1m
       - uuid: 0aa7fad1bd954d5a8696a11297af994c
         key: fex.modem.rsrq[{#SNMPINDEX}]
         name: Modem {#SNMPINDEX} • RSRQ
-        type: DEPENDENT
-        master_item:
-          key: fex.modem.walk
+        type: SNMP_AGENT
         value_type: FLOAT
         preprocessing:
-        - type: SNMP_WALK_VALUE
-          parameters:
-          - 1.3.6.1.4.1.12356.121.21.3.1.1.30.{#SNMPINDEX}
-          - '0'
-          error_handler: DISCARD_VALUE
         - type: REGEX
           parameters:
           - (?i)^\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*(?:dB)?\s*$
@@ -1300,19 +1211,14 @@ zabbix_export:
         - tag: component
           value: modem
         units: dB
+        snmp_oid: get[1.3.6.1.4.1.12356.121.21.3.1.1.30.{#SNMPINDEX}]
+        delay: 1m
       - uuid: 90ada70f5f68439e8a378b71e259a7d7
         key: fex.modem.sinr[{#SNMPINDEX}]
         name: Modem {#SNMPINDEX} • SINR
-        type: DEPENDENT
-        master_item:
-          key: fex.modem.walk
+        type: SNMP_AGENT
         value_type: FLOAT
         preprocessing:
-        - type: SNMP_WALK_VALUE
-          parameters:
-          - 1.3.6.1.4.1.12356.121.21.3.1.1.28.{#SNMPINDEX}
-          - '0'
-          error_handler: DISCARD_VALUE
         - type: REGEX
           parameters:
           - (?i)^\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*(?:dB)?\s*$
@@ -1323,180 +1229,121 @@ zabbix_export:
         - tag: component
           value: modem
         units: dB
+        snmp_oid: get[1.3.6.1.4.1.12356.121.21.3.1.1.28.{#SNMPINDEX}]
+        delay: 1m
       - uuid: 50c1bcfbe98f4a58bf971326dfe248c1
         key: fex.modem.reconnects[{#SNMPINDEX}]
         name: Modem {#SNMPINDEX} • Reconnect count
-        type: DEPENDENT
-        master_item:
-          key: fex.modem.walk
+        type: SNMP_AGENT
         value_type: UNSIGNED
-        preprocessing:
-        - type: SNMP_WALK_VALUE
-          parameters:
-          - 1.3.6.1.4.1.12356.121.21.3.1.1.33.{#SNMPINDEX}
-          - '0'
-          error_handler: DISCARD_VALUE
         history: 14d
         tags:
         - tag: component
           value: modem
+        snmp_oid: get[1.3.6.1.4.1.12356.121.21.3.1.1.33.{#SNMPINDEX}]
+        delay: 1m
       - uuid: ea23defbecd5495a81a0a9a377b7059d
         key: fex.modem.temperature[{#SNMPINDEX}]
         name: Modem {#SNMPINDEX} • Temperature (raw)
-        type: DEPENDENT
-        master_item:
-          key: fex.modem.walk
+        type: SNMP_AGENT
         value_type: CHAR
-        preprocessing:
-        - type: SNMP_WALK_VALUE
-          parameters:
-          - 1.3.6.1.4.1.12356.121.21.3.1.1.37.{#SNMPINDEX}
-          - '0'
-          error_handler: DISCARD_VALUE
         history: 14d
         tags:
         - tag: component
           value: modem
         trends: '0'
+        snmp_oid: get[1.3.6.1.4.1.12356.121.21.3.1.1.37.{#SNMPINDEX}]
+        delay: 1m
       - uuid: 408d71b655424730921db43c31a6a0fd
         key: fex.modem.slot[{#SNMPINDEX}]
         name: Modem {#SNMPINDEX} • SIM slot
-        type: DEPENDENT
-        master_item:
-          key: fex.details.walk
+        type: SNMP_AGENT
         value_type: CHAR
-        preprocessing:
-        - type: SNMP_WALK_VALUE
-          parameters:
-          - 1.3.6.1.4.1.12356.121.21.3.1.1.7.{#SNMPINDEX}
-          - '0'
-          error_handler: DISCARD_VALUE
         history: 14d
         tags:
         - tag: component
           value: modem
         trends: '0'
+        snmp_oid: get[1.3.6.1.4.1.12356.121.21.3.1.1.7.{#SNMPINDEX}]
+        delay: 2m
       - uuid: 6c6ff2c762964cedb7bab11ff674e7ae
         key: fex.modem.service[{#SNMPINDEX}]
         name: Modem {#SNMPINDEX} • Service
-        type: DEPENDENT
-        master_item:
-          key: fex.details.walk
+        type: SNMP_AGENT
         value_type: CHAR
-        preprocessing:
-        - type: SNMP_WALK_VALUE
-          parameters:
-          - 1.3.6.1.4.1.12356.121.21.3.1.1.16.{#SNMPINDEX}
-          - '0'
-          error_handler: DISCARD_VALUE
         history: 14d
         tags:
         - tag: component
           value: modem
         trends: '0'
+        snmp_oid: get[1.3.6.1.4.1.12356.121.21.3.1.1.16.{#SNMPINDEX}]
+        delay: 2m
       - uuid: 1628b5f0bdc848d4bba2d2de8374b7f9
         key: fex.modem.band[{#SNMPINDEX}]
         name: Modem {#SNMPINDEX} • Band
-        type: DEPENDENT
-        master_item:
-          key: fex.details.walk
+        type: SNMP_AGENT
         value_type: CHAR
-        preprocessing:
-        - type: SNMP_WALK_VALUE
-          parameters:
-          - 1.3.6.1.4.1.12356.121.21.3.1.1.26.{#SNMPINDEX}
-          - '0'
-          error_handler: DISCARD_VALUE
         history: 14d
         tags:
         - tag: component
           value: modem
         trends: '0'
+        snmp_oid: get[1.3.6.1.4.1.12356.121.21.3.1.1.26.{#SNMPINDEX}]
+        delay: 2m
       - uuid: 5f4756805f0a4a15a95daca0c178ad5e
         key: fex.modem.bandwidth[{#SNMPINDEX}]
         name: Modem {#SNMPINDEX} • Channel bandwidth (raw)
-        type: DEPENDENT
-        master_item:
-          key: fex.details.walk
+        type: SNMP_AGENT
         value_type: CHAR
-        preprocessing:
-        - type: SNMP_WALK_VALUE
-          parameters:
-          - 1.3.6.1.4.1.12356.121.21.3.1.1.27.{#SNMPINDEX}
-          - '0'
-          error_handler: DISCARD_VALUE
         history: 14d
         tags:
         - tag: component
           value: modem
         trends: '0'
+        snmp_oid: get[1.3.6.1.4.1.12356.121.21.3.1.1.27.{#SNMPINDEX}]
+        delay: 2m
       - uuid: 6665fa9026744283a0854177138fe30b
         key: fex.modem.uptime[{#SNMPINDEX}]
         name: Modem {#SNMPINDEX} • Uptime (raw)
-        type: DEPENDENT
-        master_item:
-          key: fex.details.walk
+        type: SNMP_AGENT
         value_type: CHAR
-        preprocessing:
-        - type: SNMP_WALK_VALUE
-          parameters:
-          - 1.3.6.1.4.1.12356.121.21.3.1.1.35.{#SNMPINDEX}
-          - '0'
-          error_handler: DISCARD_VALUE
         history: 14d
         tags:
         - tag: component
           value: modem
         trends: '0'
+        snmp_oid: get[1.3.6.1.4.1.12356.121.21.3.1.1.35.{#SNMPINDEX}]
+        delay: 2m
       - uuid: fe66938d60464c47aaee2eccc5770ffd
         key: fex.modem.activation[{#SNMPINDEX}]
         name: Modem {#SNMPINDEX} • Activation state
-        type: DEPENDENT
-        master_item:
-          key: fex.details.walk
+        type: SNMP_AGENT
         value_type: CHAR
-        preprocessing:
-        - type: SNMP_WALK_VALUE
-          parameters:
-          - 1.3.6.1.4.1.12356.121.21.3.1.1.38.{#SNMPINDEX}
-          - '0'
-          error_handler: DISCARD_VALUE
         history: 14d
         tags:
         - tag: component
           value: modem
         trends: '0'
+        snmp_oid: get[1.3.6.1.4.1.12356.121.21.3.1.1.38.{#SNMPINDEX}]
+        delay: 2m
       - uuid: c9bdb24fbc534cc9bff67f1af5757dfd
         key: fex.modem.roaming[{#SNMPINDEX}]
         name: Modem {#SNMPINDEX} • Roaming state
-        type: DEPENDENT
-        master_item:
-          key: fex.details.walk
+        type: SNMP_AGENT
         value_type: CHAR
-        preprocessing:
-        - type: SNMP_WALK_VALUE
-          parameters:
-          - 1.3.6.1.4.1.12356.121.21.3.1.1.39.{#SNMPINDEX}
-          - '0'
-          error_handler: DISCARD_VALUE
         history: 14d
         tags:
         - tag: component
           value: modem
         trends: '0'
+        snmp_oid: get[1.3.6.1.4.1.12356.121.21.3.1.1.39.{#SNMPINDEX}]
+        delay: 2m
       - uuid: 2e90248b54c0475693147258dbf1c47f
         key: fex.modem.strength[{#SNMPINDEX}]
         name: Modem {#SNMPINDEX} • Signal strength (raw)
-        type: DEPENDENT
-        master_item:
-          key: fex.details.walk
+        type: SNMP_AGENT
         value_type: FLOAT
         preprocessing:
-        - type: SNMP_WALK_VALUE
-          parameters:
-          - 1.3.6.1.4.1.12356.121.21.3.1.1.23.{#SNMPINDEX}
-          - '0'
-          error_handler: DISCARD_VALUE
         - type: REGEX
           parameters:
           - ^\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*$
@@ -1506,6 +1353,8 @@ zabbix_export:
         tags:
         - tag: component
           value: modem
+        snmp_oid: get[1.3.6.1.4.1.12356.121.21.3.1.1.23.{#SNMPINDEX}]
+        delay: 2m
       graph_prototypes:
       - uuid: 70ca330a59e04bdeb954cdd9fddf035d
         name: Modem {#SNMPINDEX} received power
@@ -1547,9 +1396,6 @@ zabbix_export:
         - '{#MODEM}'
         - 1.3.6.1.4.1.12356.121.21.3.3.1.2
         - '0'
-        - '{#KEEP}'
-        - 1.3.6.1.2.1.1.2
-        - '0'
         error_handler: DISCARD_VALUE
       - type: JAVASCRIPT
         parameters:
@@ -1568,16 +1414,9 @@ zabbix_export:
       - uuid: 182cbcc93134436f8e126cbadfc982a9
         key: fex.usage.slot[{#SNMPINDEX}]
         name: Usage row {#SNMPINDEX} • SIM slot
-        type: DEPENDENT
-        master_item:
-          key: fex.usage.walk
+        type: SNMP_AGENT
         value_type: UNSIGNED
         preprocessing:
-        - type: SNMP_WALK_VALUE
-          parameters:
-          - 1.3.6.1.4.1.12356.121.21.3.3.1.3.{#SNMPINDEX}
-          - '0'
-          error_handler: DISCARD_VALUE
         - type: MATCHES_REGEX
           parameters:
           - ^[0-9]+$
@@ -1586,19 +1425,14 @@ zabbix_export:
         tags:
         - tag: component
           value: usage
+        snmp_oid: get[1.3.6.1.4.1.12356.121.21.3.3.1.3.{#SNMPINDEX}]
+        delay: 5m
       - uuid: 1e59c1001341440180ac0ae4a7ffd6f9
         key: fex.usage.mb[{#SNMPINDEX}]
         name: Usage row {#SNMPINDEX} • Data used
-        type: DEPENDENT
-        master_item:
-          key: fex.usage.walk
+        type: SNMP_AGENT
         value_type: UNSIGNED
         preprocessing:
-        - type: SNMP_WALK_VALUE
-          parameters:
-          - 1.3.6.1.4.1.12356.121.21.3.3.1.6.{#SNMPINDEX}
-          - '0'
-          error_handler: DISCARD_VALUE
         - type: MATCHES_REGEX
           parameters:
           - ^[0-9]+$
@@ -1608,19 +1442,14 @@ zabbix_export:
         - tag: component
           value: usage
         units: '!MB'
+        snmp_oid: get[1.3.6.1.4.1.12356.121.21.3.3.1.6.{#SNMPINDEX}]
+        delay: 5m
       - uuid: 3530c877cc114976bc08f4673b0e9946
         key: fex.usage.percent[{#SNMPINDEX}]
         name: Usage row {#SNMPINDEX} • Data used (%)
-        type: DEPENDENT
-        master_item:
-          key: fex.usage.walk
+        type: SNMP_AGENT
         value_type: FLOAT
         preprocessing:
-        - type: SNMP_WALK_VALUE
-          parameters:
-          - 1.3.6.1.4.1.12356.121.21.3.3.1.7.{#SNMPINDEX}
-          - '0'
-          error_handler: DISCARD_VALUE
         - type: REGEX
           parameters:
           - ^\s*(\d+(?:\.\d+)?)\s*%\s*$
@@ -1631,42 +1460,32 @@ zabbix_export:
         - tag: component
           value: usage
         units: '%'
+        snmp_oid: get[1.3.6.1.4.1.12356.121.21.3.3.1.7.{#SNMPINDEX}]
+        delay: 5m
       - uuid: 41d8c117593e450e83fdeff5644e31b3
         key: fex.usage.plan[{#SNMPINDEX}]
         name: Usage row {#SNMPINDEX} • Data plan (raw)
-        type: DEPENDENT
-        master_item:
-          key: fex.usage.walk
+        type: SNMP_AGENT
         value_type: CHAR
-        preprocessing:
-        - type: SNMP_WALK_VALUE
-          parameters:
-          - 1.3.6.1.4.1.12356.121.21.3.3.1.8.{#SNMPINDEX}
-          - '0'
-          error_handler: DISCARD_VALUE
         history: 14d
         tags:
         - tag: component
           value: usage
         trends: '0'
+        snmp_oid: get[1.3.6.1.4.1.12356.121.21.3.3.1.8.{#SNMPINDEX}]
+        delay: 5m
       - uuid: c9b11fefba0b457b8cabcdaf6e354413
         key: fex.usage.overage[{#SNMPINDEX}]
         name: Usage row {#SNMPINDEX} • Overage setting
-        type: DEPENDENT
-        master_item:
-          key: fex.usage.walk
+        type: SNMP_AGENT
         value_type: CHAR
-        preprocessing:
-        - type: SNMP_WALK_VALUE
-          parameters:
-          - 1.3.6.1.4.1.12356.121.21.3.3.1.9.{#SNMPINDEX}
-          - '0'
-          error_handler: DISCARD_VALUE
         history: 14d
         tags:
         - tag: component
           value: usage
         trends: '0'
+        snmp_oid: get[1.3.6.1.4.1.12356.121.21.3.3.1.9.{#SNMPINDEX}]
+        delay: 5m
     dashboards:
     - uuid: b8cc58dbc26e44e2b54459da9e9c9191
       name: FortiExtender overview

@@ -13,11 +13,11 @@ One independent template per product. Import the YAML for each product you monit
 
 The latest development files are [FortiSwitch](templates/fortiswitch.yaml) and [FortiGate](templates/fortigate.yaml) on `main`. Extract the ZIP before importing. Keep **Delete missing** off during upgrades.
 
-## FortiExtender by SNMP · 0.2.0 pilot
+## FortiExtender by SNMP · 0.3.0 pilot
 
 [Probe](tools/probe_fortiextender.py) · [Test guide](docs/fortiextender.md) · [Pilot YAML](templates/fortiextender.yaml) · [Verification SQL](tools/verify-fortiextender.sql)
 
-Run the read-only probe before linking the template. A 101G on 7.6.5 build 520 returned status, quality, ifDescr, ifSpeed and 32-bit traffic counters for all nine interfaces, plus one modem and one usage row. See the [101G verification checklist](docs/fortiextender.md#101g-verification-checklist). This pilot supports interfaces without ifXTable. Zabbix 7.4.14 lab checks passed. Live template verification is pending. The pilot is available on `main` and is separate from the stable ZIP.
+Run the read-only probe before linking the template. A 101G on 7.6.5 build 520 returned status, quality, ifDescr, ifSpeed and 32-bit traffic counters for all nine interfaces, plus one modem and one usage row. See the [101G verification checklist](docs/fortiextender.md#101g-verification-checklist). This pilot supports interfaces without ifXTable. Zabbix collected all 81 interface items on the 101G pilot. Version 0.3.0 changes inventory and cellular polling following four failed walks. The [in-place upgrade](docs/fortiextender.md#upgrade-from-020) passed Zabbix 7.4.14 lab tests and awaits physical verification. The pilot is available on `main` and is separate from the stable ZIP.
 
 ## Automatic host inventory
 
