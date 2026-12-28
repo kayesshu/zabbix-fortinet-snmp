@@ -1,0 +1,200 @@
+base_oid,object,legacy_mib_object,legacy_syntax,target_syntax,target_access,target_status,mbdraks_2_1_0,pilot_0_1_0,pilot_0_2_0,pilot_key_or_rule,handling
+1.3.6.1.2.1.1.1,sysDescr,,,,,,yes,no,yes,fgt.description,Shared OID
+1.3.6.1.2.1.1.2,sysObjectID,,,,,,yes,yes,yes,fgt.objectid,Shared OID
+1.3.6.1.2.1.1.3,sysUpTime,,,,,,yes,yes,yes,fgt.uptime,Hundredths converted to seconds.
+1.3.6.1.2.1.1.4,sysContact,,,,,,yes,no,no,,Site inventory. Keep local if required.
+1.3.6.1.2.1.1.5,sysName,,,,,,yes,no,yes,fgt.name,Shared OID
+1.3.6.1.2.1.1.6,sysLocation,,,,,,yes,no,no,,Site inventory. Keep local if required.
+1.3.6.1.2.1.2.2.1.2,ifDescr,,,,,,yes,no,yes,fgt.details.description[{#SNMPINDEX}],Shared OID
+1.3.6.1.2.1.2.2.1.3,ifType,,,,,,yes,no,yes,fgt.details.type[{#SNMPINDEX}],Shared OID
+1.3.6.1.2.1.2.2.1.7,ifAdminStatus,,,,,,yes,yes,yes,fgt.state.admin[{#SNMPINDEX}],Shared OID
+1.3.6.1.2.1.2.2.1.8,ifOperStatus,,,,,,yes,yes,yes,fgt.state.oper[{#SNMPINDEX}],Shared OID
+1.3.6.1.2.1.2.2.1.13,ifInDiscards,,,,,,yes,yes,yes,fgt.quality.rx.discards[{#SNMPINDEX}],Shared OID
+1.3.6.1.2.1.2.2.1.14,ifInErrors,,,,,,yes,yes,yes,fgt.quality.rx.errors[{#SNMPINDEX}],Shared OID
+1.3.6.1.2.1.2.2.1.19,ifOutDiscards,,,,,,yes,yes,yes,fgt.quality.tx.discards[{#SNMPINDEX}],Shared OID
+1.3.6.1.2.1.2.2.1.20,ifOutErrors,,,,,,yes,yes,yes,fgt.quality.tx.errors[{#SNMPINDEX}],Shared OID
+1.3.6.1.2.1.10.7.2.1.19,dot3StatsDuplexStatus,,,,,,yes,no,yes,fgt.duplex.state[{#SNMPINDEX}],Shared OID
+1.3.6.1.2.1.31.1.1.1.1,ifName,,,,,,yes,yes,yes,fgt.details.discovery | fgt.details.rows | fgt.duplex.discovery | fgt.duplex.rows | fgt.estimated.discovery | fgt.estimated.rows | fgt.measured.discovery | fgt.measured.rows | fgt.quality.discovery | fgt.quality.rows | fgt.state.discovery | fgt.state.rows | fgt.traffic.discovery | fgt.traffic.rows,Shared OID
+1.3.6.1.2.1.31.1.1.1.6,ifHCInOctets,,,,,,yes,yes,yes,fgt.traffic.rx[{#SNMPINDEX}],Shared OID
+1.3.6.1.2.1.31.1.1.1.10,ifHCOutOctets,,,,,,yes,yes,yes,fgt.traffic.tx[{#SNMPINDEX}],Shared OID
+1.3.6.1.2.1.31.1.1.1.15,ifHighSpeed,,,,,,yes,yes,yes,fgt.traffic.speed[{#SNMPINDEX}],Shared OID
+1.3.6.1.2.1.31.1.1.1.18,ifAlias,,,,,,yes,no,yes,fgt.details.alias[{#SNMPINDEX}],Shared OID
+1.3.6.1.2.1.47.1.1.1.1.2,entPhysicalDescr,,,,,,yes,no,no,,ENTITY-MIB. No fixed row assumed.
+1.3.6.1.2.1.47.1.2.1.1.2,entLogicalDescr,,,,,,yes,no,no,,ENTITY-MIB. No fixed row assumed.
+1.3.6.1.4.1.12356.100.1.1.1,fnSysSerial,fnSysSerial,DisplayString,DisplayString,read-only,current,yes,yes,yes,fgt.serial,Shared OID
+1.3.6.1.4.1.12356.101.3.1.1,fgVdNumber,fgVdNumber,Integer32,Integer32,read-only,current,yes,no,no,,VDOM scope. Single context pilot.
+1.3.6.1.4.1.12356.101.3.1.2,fgVdMaxVdoms,fgVdMaxVdoms,Integer32,Integer32,read-only,current,yes,no,no,,VDOM scope. Single context pilot.
+1.3.6.1.4.1.12356.101.3.1.3,fgVdEnabled,fgVdEnabled,FnBoolState,FnBoolState,read-only,current,yes,no,no,,VDOM scope. Single context pilot.
+1.3.6.1.4.1.12356.101.3.2.1.1.1,fgVdEntIndex,fgVdEntIndex,FgVdIndex,FgVdIndex,read-only,current,yes,no,no,,VDOM scope. Single context pilot.
+1.3.6.1.4.1.12356.101.3.2.1.1.2,fgVdEntName,fgVdEntName,DisplayString,DisplayString,read-only,current,yes,no,no,,VDOM scope. Single context pilot.
+1.3.6.1.4.1.12356.101.3.2.1.1.3,fgVdEntOpMode,fgVdEntOpMode,FgOpMode,FgOpMode,read-only,current,yes,no,no,,VDOM scope. Single context pilot.
+1.3.6.1.4.1.12356.101.3.2.1.1.4,fgVdEntHaState,fgVdEntHaState,FgHaState,FgHaState,read-only,current,yes,no,no,,VDOM scope. Single context pilot.
+1.3.6.1.4.1.12356.101.3.2.1.1.5,fgVdEntCpuUsage,fgVdEntCpuUsage,Gauge32,Gauge32,read-only,current,yes,no,no,,VDOM scope. Single context pilot.
+1.3.6.1.4.1.12356.101.3.2.1.1.6,fgVdEntMemUsage,fgVdEntMemUsage,Gauge32,Gauge32,read-only,current,yes,no,no,,VDOM scope. Single context pilot.
+1.3.6.1.4.1.12356.101.3.2.1.1.7,fgVdEntSesCount,fgVdEntSesCount,Gauge32,Gauge32,read-only,current,yes,no,no,,VDOM scope. Single context pilot.
+1.3.6.1.4.1.12356.101.3.2.1.1.8,fgVdEntSesRate,fgVdEntSesRate,Gauge32,Gauge32,read-only,current,yes,no,no,,VDOM scope. Single context pilot.
+1.3.6.1.4.1.12356.101.4.1.1,fgSysVersion,fgSysVersion,DisplayString,DisplayString,read-only,current,yes,yes,yes,fgt.version,Shared OID
+1.3.6.1.4.1.12356.101.4.1.3,fgSysCpuUsage,fgSysCpuUsage,Gauge32,Gauge32,read-only,current,yes,yes,yes,fgt.cpu,Shared OID
+1.3.6.1.4.1.12356.101.4.1.4,fgSysMemUsage,fgSysMemUsage,Gauge32,Gauge32,read-only,current,yes,yes,yes,fgt.mem.percent,Shared OID
+1.3.6.1.4.1.12356.101.4.1.5,fgSysMemCapacity,fgSysMemCapacity,Gauge32,Gauge32,read-only,current,no,yes,yes,fgt.mem.capacity,Additional pilot coverage
+1.3.6.1.4.1.12356.101.4.1.6,fgSysDiskUsage,fgSysDiskUsage,Gauge32,Gauge32,read-only,current,yes,yes,yes,fgt.disk.used[{#SNMPINDEX}],Positive capacity required.
+1.3.6.1.4.1.12356.101.4.1.7,fgSysDiskCapacity,fgSysDiskCapacity,Gauge32,Gauge32,read-only,current,yes,yes,yes,fgt.disk.capacity[{#SNMPINDEX}],Positive capacity required.
+1.3.6.1.4.1.12356.101.4.1.8,fgSysSesCount,fgSysSesCount,Gauge32,Gauge32,read-only,current,yes,yes,yes,fgt.sessions,Shared OID
+1.3.6.1.4.1.12356.101.4.1.11,fgSysSesRate1,fgSysSesRate1,Gauge32,Gauge32,read-only,current,no,yes,yes,fgt.rate.1,Additional pilot coverage
+1.3.6.1.4.1.12356.101.4.1.12,fgSysSesRate10,fgSysSesRate10,Gauge32,Gauge32,read-only,current,no,yes,yes,fgt.rate.10,Additional pilot coverage
+1.3.6.1.4.1.12356.101.4.1.13,fgSysSesRate30,fgSysSesRate30,Gauge32,Gauge32,read-only,current,no,no,yes,fgt.rate.30,Additional pilot coverage
+1.3.6.1.4.1.12356.101.4.1.14,fgSysSesRate60,fgSysSesRate60,Gauge32,Gauge32,read-only,current,no,no,yes,fgt.rate.60,Additional pilot coverage
+1.3.6.1.4.1.12356.101.4.1.15,fgSysSes6Count,fgSysSes6Count,Gauge32,Gauge32,read-only,current,no,yes,yes,fgt.sessions.ipv6,Additional pilot coverage
+1.3.6.1.4.1.12356.101.4.1.16,fgSysSes6Rate1,fgSysSes6Rate1,Gauge32,Gauge32,read-only,current,no,no,yes,fgt.rate.ipv6,Additional pilot coverage
+1.3.6.1.4.1.12356.101.4.1.20,fgSysUpTime,fgSysUpTime,Counter64,Counter64,read-only,current,yes,yes,yes,fgt.uptime64,Hundredths converted to seconds.
+1.3.6.1.4.1.12356.101.4.1.23,fgSysRebootReason,,,DisplayString,read-only,current,no,no,yes,fgt.reboot,Additional pilot coverage
+1.3.6.1.4.1.12356.101.4.1.24,fgSysNpuSesCount,,,Gauge32,read-only,current,no,yes,yes,fgt.sessions.npu,Additional pilot coverage
+1.3.6.1.4.1.12356.101.4.1.25,fgSysNpuSesRate1,,,Gauge32,read-only,current,no,no,yes,fgt.rate.npu,Additional pilot coverage
+1.3.6.1.4.1.12356.101.4.1.29,fgSysNpuSes6Count,,,Gauge32,read-only,current,no,no,yes,fgt.sessions.npu6,Additional pilot coverage
+1.3.6.1.4.1.12356.101.4.1.36,fgSysFreeMemUsage,,,Gauge32,read-only,current,no,no,yes,fgt.mem.free,Additional pilot coverage
+1.3.6.1.4.1.12356.101.4.1.37,fgSysFreeableMemUsage,,,Gauge32,read-only,current,no,no,yes,fgt.mem.freeable,Additional pilot coverage
+1.3.6.1.4.1.12356.101.4.2.1,fgSysVersionAv,fgSysVersionAv,DisplayString,DisplayString,read-only,current,no,no,yes,fgt.signatures.av,Additional pilot coverage
+1.3.6.1.4.1.12356.101.4.2.2,fgSysVersionIps,fgSysVersionIps,DisplayString,DisplayString,read-only,current,yes,no,yes,fgt.signatures.ips,Shared OID
+1.3.6.1.4.1.12356.101.4.2.3,fgSysVersionAvEt,fgSysVersionAvEt,DisplayString,DisplayString,read-only,current,no,no,yes,fgt.signatures.avet,Additional pilot coverage
+1.3.6.1.4.1.12356.101.4.2.4,fgSysVersionIpsEt,fgSysVersionIpsEt,DisplayString,DisplayString,read-only,current,yes,no,yes,fgt.signatures.ipset,Shared OID
+1.3.6.1.4.1.12356.101.4.3.1,fgHwSensorCount,fgHwSensorCount,Integer32,Integer32,read-only,current,yes,yes,yes,fgt.sensors.reported,Shared OID
+1.3.6.1.4.1.12356.101.4.3.2.1.1,fgHwSensorEntIndex,fgHwSensorEntIndex,FnIndex,FnIndex,not-accessible,current,yes,no,no,,Index only. Use suffix of readable columns.
+1.3.6.1.4.1.12356.101.4.3.2.1.2,fgHwSensorEntName,fgHwSensorEntName,DisplayString,DisplayString,read-only,current,yes,yes,yes,fgt.sensors.discovery | fgt.sensors.rows,Shared OID
+1.3.6.1.4.1.12356.101.4.3.2.1.3,fgHwSensorEntValue,fgHwSensorEntValue,DisplayString,DisplayString,read-only,current,yes,yes,yes,fgt.sensors.reading[{#SNMPINDEX}],Shared OID
+1.3.6.1.4.1.12356.101.4.3.2.1.4,fgHwSensorEntAlarmStatus,fgHwSensorEntAlarmStatus,INTEGER,INTEGER,read-only,current,yes,yes,yes,fgt.sensors.alarm[{#SNMPINDEX}],Shared OID
+1.3.6.1.4.1.12356.101.4.4.2.1.1,fgProcessorEntIndex,fgProcessorEntIndex,FnIndex,FnIndex,not-accessible,current,yes,no,no,,Index only. Use suffix of readable columns.
+1.3.6.1.4.1.12356.101.4.4.2.1.2,fgProcessorUsage,fgProcessorUsage,Gauge32,Gauge32,read-only,current,yes,no,yes,fgt.cores.usage[{#SNMPINDEX}],Discover by returned processor rows.
+1.3.6.1.4.1.12356.101.4.4.2.1.3,fgProcessorUsage5sec,fgProcessorUsage5sec,Gauge32,Gauge32,read-only,current,yes,no,yes,fgt.cores.short[{#SNMPINDEX}],Discover by returned processor rows.
+1.3.6.1.4.1.12356.101.4.4.2.1.4,fgProcessorType,fgProcessorType,AutonomousType,AutonomousType,read-only,current,yes,no,yes,fgt.cores.discovery | fgt.cores.rows | fgt.packet.discovery | fgt.packet.rows,Discover by returned processor rows.
+1.3.6.1.4.1.12356.101.4.4.2.1.6,fgProcessorPktRxCount,fgProcessorPktRxCount,Counter64,Counter64,read-only,current,yes,no,yes,fgt.packet.rx[{#SNMPINDEX}],Discover by returned processor rows.
+1.3.6.1.4.1.12356.101.4.4.2.1.7,fgProcessorPktTxCount,fgProcessorPktTxCount,Counter64,Counter64,read-only,current,yes,no,yes,fgt.packet.tx[{#SNMPINDEX}],Discover by returned processor rows.
+1.3.6.1.4.1.12356.101.4.4.2.1.8,fgProcessorPktDroppedCount,fgProcessorPktDroppedCount,Counter64,Counter64,read-only,current,yes,no,yes,fgt.packet.drops[{#SNMPINDEX}],Discover by returned processor rows.
+1.3.6.1.4.1.12356.101.4.4.2.1.9,fgProcessorUserUsage,fgProcessorUserUsage,Gauge32,Gauge32,read-only,current,yes,no,yes,fgt.cores.user[{#SNMPINDEX}],Discover by returned processor rows.
+1.3.6.1.4.1.12356.101.4.4.2.1.10,fgProcessorSysUsage,fgProcessorSysUsage,Gauge32,Gauge32,read-only,current,yes,no,yes,fgt.cores.kernel[{#SNMPINDEX}],Discover by returned processor rows.
+1.3.6.1.4.1.12356.101.4.4.2.1.11,fgProcessorPktTxDroppedCount,,,Counter64,read-only,current,no,no,yes,fgt.packet.txdrops[{#SNMPINDEX}],Discover by returned processor rows.
+1.3.6.1.4.1.12356.101.4.6.3.1.1,fgLicContractCount,,,Integer32,read-only,current,no,yes,yes,fgt.contracts.reported,Additional pilot coverage
+1.3.6.1.4.1.12356.101.4.6.3.1.2.1.1,fgLicContractDesc,,,DisplayString,read-only,current,no,yes,yes,fgt.contracts.discovery | fgt.contracts.rows,Additional pilot coverage
+1.3.6.1.4.1.12356.101.4.6.3.1.2.1.2,fgLicContractExpiry,,,DisplayString,read-only,current,no,yes,yes,fgt.contracts.expiry[{#SNMPINDEX}],Additional pilot coverage
+1.3.6.1.4.1.12356.101.4.9.1,fgVWLHealthCheckLinkNumber,fgVWLHealthCheckLinkNumber,Integer32,Integer32,read-only,current,no,yes,yes,fgt.sdwan.advertised,Additional pilot coverage
+1.3.6.1.4.1.12356.101.4.9.2.1.1,fgVWLHealthCheckLinkID,fgVWLHealthCheckLinkID,FnIndex,FnIndex,not-accessible,current,yes,no,no,,Index only. Use suffix of readable columns.
+1.3.6.1.4.1.12356.101.4.9.2.1.2,fgVWLHealthCheckLinkName,fgVWLHealthCheckLinkName,DisplayString,DisplayString,read-only,current,yes,yes,yes,fgt.sdwan.discovery | fgt.sdwan.rows | fgt.voice.discovery | fgt.voice.rows | fgt.wanbi.discovery | fgt.wanbi.rows | fgt.wanuse.discovery | fgt.wanuse.rows,Shared OID
+1.3.6.1.4.1.12356.101.4.9.2.1.3,fgVWLHealthCheckLinkSeq,fgVWLHealthCheckLinkSeq,Gauge32,Gauge32,read-only,current,yes,yes,yes,fgt.sdwan.seq[{#SNMPINDEX}],Shared OID
+1.3.6.1.4.1.12356.101.4.9.2.1.4,fgVWLHealthCheckLinkState,fgVWLHealthCheckLinkState,INTEGER,INTEGER,read-only,current,yes,yes,yes,fgt.sdwan.state[{#SNMPINDEX}],"Alive 0, dead 1, unavailable 2."
+1.3.6.1.4.1.12356.101.4.9.2.1.5,fgVWLHealthCheckLinkLatency,fgVWLHealthCheckLinkLatency,DisplayString,DisplayString,read-only,current,yes,yes,yes,fgt.sdwan.latency[{#SNMPINDEX}],Shared OID
+1.3.6.1.4.1.12356.101.4.9.2.1.6,fgVWLHealthCheckLinkJitter,fgVWLHealthCheckLinkJitter,DisplayString,DisplayString,read-only,current,yes,yes,yes,fgt.sdwan.jitter[{#SNMPINDEX}],Shared OID
+1.3.6.1.4.1.12356.101.4.9.2.1.7,fgVWLHealthCheckLinkPacketSend,fgVWLHealthCheckLinkPacketSend,Counter64,Counter64,read-only,current,yes,yes,yes,fgt.sdwan.send[{#SNMPINDEX}],Cumulative probe totals in this template.
+1.3.6.1.4.1.12356.101.4.9.2.1.8,fgVWLHealthCheckLinkPacketRecv,fgVWLHealthCheckLinkPacketRecv,Counter64,Counter64,read-only,current,yes,yes,yes,fgt.sdwan.recv[{#SNMPINDEX}],Cumulative probe totals in this template.
+1.3.6.1.4.1.12356.101.4.9.2.1.9,fgVWLHealthCheckLinkPacketLoss,fgVWLHealthCheckLinkPacketLoss,DisplayString,DisplayString,read-only,current,yes,yes,yes,fgt.sdwan.loss[{#SNMPINDEX}],Shared OID
+1.3.6.1.4.1.12356.101.4.9.2.1.10,fgVWLHealthCheckLinkVdom,fgVWLHealthCheckLinkVdom,DisplayString,DisplayString,read-only,current,yes,no,no,,VDOM scope. Single context pilot.
+1.3.6.1.4.1.12356.101.4.9.2.1.11,fgVWLHealthCheckLinkBandwidthIn,fgVWLHealthCheckLinkBandwidthIn,Counter32,Gauge32,read-only,current,yes,yes,yes,fgt.sdwan.in[{#SNMPINDEX}],kbps gauge x 1000 to bps. No delta.
+1.3.6.1.4.1.12356.101.4.9.2.1.12,fgVWLHealthCheckLinkBandwidthOut,fgVWLHealthCheckLinkBandwidthOut,Counter32,Gauge32,read-only,current,yes,yes,yes,fgt.sdwan.out[{#SNMPINDEX}],kbps gauge x 1000 to bps. No delta.
+1.3.6.1.4.1.12356.101.4.9.2.1.13,fgVWLHealthCheckLinkBandwidthBi,fgVWLHealthCheckLinkBandwidthBi,Counter32,Gauge32,read-only,current,yes,no,yes,fgt.wanbi.available[{#SNMPINDEX}],kbps gauge x 1000 to bps. No delta.
+1.3.6.1.4.1.12356.101.4.9.2.1.14,fgVWLHealthCheckLinkIfName,,,DisplayString,read-only,current,no,yes,yes,fgt.sdwan.member[{#SNMPINDEX}],Additional pilot coverage
+1.3.6.1.4.1.12356.101.4.9.2.1.15,fgVWLHealthCheckLinkUsedBandwidthIn,,,Gauge32,read-only,current,no,no,yes,fgt.wanuse.in[{#SNMPINDEX}],kbps gauge x 1000 to bps. No delta.
+1.3.6.1.4.1.12356.101.4.9.2.1.16,fgVWLHealthCheckLinkUsedBandwidthOut,,,Gauge32,read-only,current,no,no,yes,fgt.wanuse.out[{#SNMPINDEX}],kbps gauge x 1000 to bps. No delta.
+1.3.6.1.4.1.12356.101.4.9.2.1.17,fgVWLHealthCheckLinkUsedBandwidthBi,,,Gauge32,read-only,current,no,no,yes,fgt.wanuse.bi[{#SNMPINDEX}],kbps gauge x 1000 to bps. No delta.
+1.3.6.1.4.1.12356.101.4.9.2.1.18,fgVWLHealthCheckLinkMOSCodec,,,DisplayString,read-only,current,no,no,yes,fgt.voice.codec[{#SNMPINDEX}],Additional pilot coverage
+1.3.6.1.4.1.12356.101.4.9.2.1.19,fgVWLHealthCheckLinkMOS,,,DisplayString,read-only,current,no,no,yes,fgt.voice.mos[{#SNMPINDEX}],Additional pilot coverage
+1.3.6.1.4.1.12356.101.7.2.1.1.1,fgIntfEntVdom,fgIntfEntVdom,FgVdIndex,FgVdIndex,read-only,current,yes,no,no,,VDOM scope. Single context pilot.
+1.3.6.1.4.1.12356.101.7.2.1.1.2,fgIntfEntEstUpBandwidth,fgIntfEntEstUpBandwidth,Unsigned32,Unsigned32,read-only,current,yes,no,yes,fgt.estimated.up[{#SNMPINDEX}],kbps gauge x 1000 to bps. No delta.
+1.3.6.1.4.1.12356.101.7.2.1.1.3,fgIntfEntEstDownBandwidth,fgIntfEntEstDownBandwidth,Unsigned32,Unsigned32,read-only,current,yes,no,yes,fgt.estimated.down[{#SNMPINDEX}],kbps gauge x 1000 to bps. No delta.
+1.3.6.1.4.1.12356.101.7.2.1.1.4,fgIntfEntMeaUpBandwidth,,,Unsigned32,read-only,current,no,no,yes,fgt.measured.up[{#SNMPINDEX}],kbps gauge x 1000 to bps. No delta.
+1.3.6.1.4.1.12356.101.7.2.1.1.5,fgIntfEntMeaDownBandwidth,,,Unsigned32,read-only,current,no,no,yes,fgt.measured.down[{#SNMPINDEX}],kbps gauge x 1000 to bps. No delta.
+1.3.6.1.4.1.12356.101.7.5.2.1.1,fgIntfBcAllocatedBandwidth,fgIntfBcAllocatedBandwidth,Integer32,Integer32,read-only,current,yes,no,no,,Interface shaping. Requires configured classes and interfaces.
+1.3.6.1.4.1.12356.101.7.5.2.1.2,fgIntfBcGuaranteedBandwidth,fgIntfBcGuaranteedBandwidth,Integer32,Integer32,read-only,current,yes,no,no,,Interface shaping. Requires configured classes and interfaces.
+1.3.6.1.4.1.12356.101.7.5.2.1.3,fgIntfBcMaxBandwidth,fgIntfBcMaxBandwidth,Integer32,Integer32,read-only,current,yes,no,no,,Interface shaping. Requires configured classes and interfaces.
+1.3.6.1.4.1.12356.101.7.5.2.1.4,fgIntfBcCurrentBandwidth,fgIntfBcCurrentBandwidth,Integer32,Integer32,read-only,current,yes,no,no,,Interface shaping. Requires configured classes and interfaces.
+1.3.6.1.4.1.12356.101.7.5.2.1.5,fgIntfBcBytes,fgIntfBcBytes,Counter64,Counter64,read-only,current,yes,no,no,,Interface shaping. Requires configured classes and interfaces.
+1.3.6.1.4.1.12356.101.7.5.2.1.6,fgIntfBcDrops,fgIntfBcDrops,Counter64,Counter64,read-only,current,yes,no,no,,Interface shaping. Requires configured classes and interfaces.
+1.3.6.1.4.1.12356.101.7.5.3.1.1,fgIntfBcInAllocatedBandwidth,fgIntfBcInAllocatedBandwidth,Integer32,Integer32,read-only,current,yes,no,no,,Interface shaping. Requires configured classes and interfaces.
+1.3.6.1.4.1.12356.101.7.5.3.1.2,fgIntfBcInGuaranteedBandwidth,fgIntfBcInGuaranteedBandwidth,Integer32,Integer32,read-only,current,yes,no,no,,Interface shaping. Requires configured classes and interfaces.
+1.3.6.1.4.1.12356.101.7.5.3.1.3,fgIntfBcInMaxBandwidth,fgIntfBcInMaxBandwidth,Integer32,Integer32,read-only,current,yes,no,no,,Interface shaping. Requires configured classes and interfaces.
+1.3.6.1.4.1.12356.101.7.5.3.1.4,fgIntfBcInCurrentBandwidth,fgIntfBcInCurrentBandwidth,Integer32,Integer32,read-only,current,yes,no,no,,Interface shaping. Requires configured classes and interfaces.
+1.3.6.1.4.1.12356.101.7.5.3.1.5,fgIntfBcInBytes,fgIntfBcInBytes,Counter64,Counter64,read-only,current,yes,no,no,,Interface shaping. Requires configured classes and interfaces.
+1.3.6.1.4.1.12356.101.7.5.3.1.6,fgIntfBcInDrops,fgIntfBcInDrops,Counter64,Counter64,read-only,current,yes,no,no,,Interface shaping. Requires configured classes and interfaces.
+1.3.6.1.4.1.12356.101.8.2.1.1.1,fgAvVirusDetected,fgAvVirusDetected,Counter32,Counter32,read-only,current,no,yes,yes,fgt.av.detected[{#SNMPINDEX}],Additional pilot coverage
+1.3.6.1.4.1.12356.101.8.2.1.1.2,fgAvVirusBlocked,fgAvVirusBlocked,Counter32,Counter32,read-only,current,no,yes,yes,fgt.av.blocked[{#SNMPINDEX}],Additional pilot coverage
+1.3.6.1.4.1.12356.101.9.2.1.1.1,fgIpsIntrusionsDetected,fgIpsIntrusionsDetected,Counter32,Counter32,read-only,current,yes,yes,yes,fgt.ips.detected[{#SNMPINDEX}],Use actual row suffix. Counter rate per second.
+1.3.6.1.4.1.12356.101.9.2.1.1.2,fgIpsIntrusionsBlocked,fgIpsIntrusionsBlocked,Counter32,Counter32,read-only,current,yes,yes,yes,fgt.ips.blocked[{#SNMPINDEX}],Use actual row suffix. Counter rate per second.
+1.3.6.1.4.1.12356.101.9.2.1.1.3,fgIpsCritSevDetections,fgIpsCritSevDetections,Counter32,Counter32,read-only,current,yes,no,yes,fgt.severity.critical[{#SNMPINDEX}],Use actual row suffix. Counter rate per second.
+1.3.6.1.4.1.12356.101.9.2.1.1.4,fgIpsHighSevDetections,fgIpsHighSevDetections,Counter32,Counter32,read-only,current,yes,no,yes,fgt.severity.high[{#SNMPINDEX}],Use actual row suffix. Counter rate per second.
+1.3.6.1.4.1.12356.101.9.2.1.1.5,fgIpsMedSevDetections,fgIpsMedSevDetections,Counter32,Counter32,read-only,current,yes,no,yes,fgt.severity.medium[{#SNMPINDEX}],Use actual row suffix. Counter rate per second.
+1.3.6.1.4.1.12356.101.9.2.1.1.6,fgIpsLowSevDetections,fgIpsLowSevDetections,Counter32,Counter32,read-only,current,yes,no,yes,fgt.severity.low[{#SNMPINDEX}],Use actual row suffix. Counter rate per second.
+1.3.6.1.4.1.12356.101.9.2.1.1.7,fgIpsInfoSevDetections,fgIpsInfoSevDetections,Counter32,Counter32,read-only,current,yes,no,yes,fgt.severity.info[{#SNMPINDEX}],Use actual row suffix. Counter rate per second.
+1.3.6.1.4.1.12356.101.9.2.1.1.8,fgIpsSignatureDetections,fgIpsSignatureDetections,Counter32,Counter32,read-only,current,yes,no,yes,fgt.method.signature[{#SNMPINDEX}],Use actual row suffix. Counter rate per second.
+1.3.6.1.4.1.12356.101.9.2.1.1.9,fgIpsAnomalyDetections,fgIpsAnomalyDetections,Counter32,Counter32,read-only,current,yes,no,yes,fgt.method.anomaly[{#SNMPINDEX}],Use actual row suffix. Counter rate per second.
+1.3.6.1.4.1.12356.101.12.1.1,fgVpnTunnelUpCount,fgVpnTunnelUpCount,Integer32,Integer32,read-only,current,yes,yes,yes,fgt.ipsec.reported,Shared OID
+1.3.6.1.4.1.12356.101.12.2.2.1.2,fgVpnTunEntPhase1Name,fgVpnTunEntPhase1Name,DisplayString,DisplayString,read-only,current,no,yes,yes,fgt.ipsec.discovery | fgt.ipsec.rows,Keep complete tunnel index suffix.
+1.3.6.1.4.1.12356.101.12.2.2.1.3,fgVpnTunEntPhase2Name,fgVpnTunEntPhase2Name,DisplayString,DisplayString,read-only,current,yes,yes,yes,fgt.ipsec.p2[{#SNMPINDEX}],Keep complete tunnel index suffix.
+1.3.6.1.4.1.12356.101.12.2.2.1.18,fgVpnTunEntInOctets,fgVpnTunEntInOctets,Counter64,Counter64,read-only,current,no,yes,yes,fgt.ipsec.rx[{#SNMPINDEX}],Keep complete tunnel index suffix.
+1.3.6.1.4.1.12356.101.12.2.2.1.19,fgVpnTunEntOutOctets,fgVpnTunEntOutOctets,Counter64,Counter64,read-only,current,no,yes,yes,fgt.ipsec.tx[{#SNMPINDEX}],Keep complete tunnel index suffix.
+1.3.6.1.4.1.12356.101.12.2.2.1.20,fgVpnTunEntStatus,fgVpnTunEntStatus,INTEGER,INTEGER,read-only,current,yes,yes,yes,fgt.ipsec.state[{#SNMPINDEX}],Keep complete tunnel index suffix.
+1.3.6.1.4.1.12356.101.12.2.3.1.1,fgVpnSslState,fgVpnSslState,FnBoolState,FnBoolState,read-only,current,yes,no,no,,SSL VPN. Verify feature and index independently.
+1.3.6.1.4.1.12356.101.12.2.3.1.2,fgVpnSslStatsLoginUsers,fgVpnSslStatsLoginUsers,Gauge32,Gauge32,read-only,current,yes,no,no,,SSL VPN. Verify feature and index independently.
+1.3.6.1.4.1.12356.101.13.1.1,fgHaSystemMode,fgHaSystemMode,FgHaMode,FgHaMode,read-only,current,yes,no,no,,HA scope. Standalone pilot.
+1.3.6.1.4.1.12356.101.13.1.2,fgHaGroupId,fgHaGroupId,FnIndex,FnIndex,read-only,current,yes,no,no,,HA scope. Standalone pilot.
+1.3.6.1.4.1.12356.101.13.1.3,fgHaPriority,fgHaPriority,Integer32,Integer32,read-only,current,yes,no,no,,HA scope. Standalone pilot.
+1.3.6.1.4.1.12356.101.13.1.4,fgHaOverride,fgHaOverride,FnBoolState,FnBoolState,read-only,current,yes,no,no,,HA scope. Standalone pilot.
+1.3.6.1.4.1.12356.101.13.1.5,fgHaAutoSync,fgHaAutoSync,FnBoolState,FnBoolState,read-only,current,yes,no,no,,HA scope. Standalone pilot.
+1.3.6.1.4.1.12356.101.13.1.6,fgHaSchedule,fgHaSchedule,FgHaLBSchedule,FgHaLBSchedule,read-only,current,yes,no,no,,HA scope. Standalone pilot.
+1.3.6.1.4.1.12356.101.13.1.7,fgHaGroupName,fgHaGroupName,DisplayString,DisplayString,read-only,current,yes,no,no,,HA scope. Standalone pilot.
+1.3.6.1.4.1.12356.101.13.2.1.1.1,fgHaStatsIndex,fgHaStatsIndex,FnIndex,FnIndex,not-accessible,current,yes,no,no,,Index only. Use suffix of readable columns.
+1.3.6.1.4.1.12356.101.13.2.1.1.2,fgHaStatsSerial,fgHaStatsSerial,DisplayString,DisplayString,read-only,current,yes,no,no,,HA scope. Standalone pilot.
+1.3.6.1.4.1.12356.101.13.2.1.1.3,fgHaStatsCpuUsage,fgHaStatsCpuUsage,Gauge32,Gauge32,read-only,current,yes,no,no,,HA scope. Standalone pilot.
+1.3.6.1.4.1.12356.101.13.2.1.1.4,fgHaStatsMemUsage,fgHaStatsMemUsage,Gauge32,Gauge32,read-only,current,yes,no,no,,HA scope. Standalone pilot.
+1.3.6.1.4.1.12356.101.13.2.1.1.5,fgHaStatsNetUsage,fgHaStatsNetUsage,Gauge32,Gauge32,read-only,current,yes,no,no,,HA scope. Standalone pilot.
+1.3.6.1.4.1.12356.101.13.2.1.1.6,fgHaStatsSesCount,fgHaStatsSesCount,Gauge32,Gauge32,read-only,current,yes,no,no,,HA scope. Standalone pilot.
+1.3.6.1.4.1.12356.101.13.2.1.1.7,fgHaStatsPktCount,fgHaStatsPktCount,Counter32,Counter32,read-only,current,yes,no,no,,HA scope. Standalone pilot.
+1.3.6.1.4.1.12356.101.13.2.1.1.8,fgHaStatsByteCount,fgHaStatsByteCount,Counter32,Counter32,read-only,current,yes,no,no,,HA scope. Standalone pilot.
+1.3.6.1.4.1.12356.101.13.2.1.1.9,fgHaStatsIdsCount,fgHaStatsIdsCount,Counter32,Counter32,read-only,current,yes,no,no,,HA scope. Standalone pilot.
+1.3.6.1.4.1.12356.101.13.2.1.1.10,fgHaStatsAvCount,fgHaStatsAvCount,Counter32,Counter32,read-only,current,yes,no,no,,HA scope. Standalone pilot.
+1.3.6.1.4.1.12356.101.13.2.1.1.11,fgHaStatsHostname,fgHaStatsHostname,DisplayString,DisplayString,read-only,current,yes,no,no,,HA scope. Standalone pilot.
+1.3.6.1.4.1.12356.101.13.2.1.1.12,fgHaStatsSyncStatus,fgHaStatsSyncStatus,FgHaStatsSyncStatusType,FgHaStatsSyncStatusType,read-only,current,yes,no,no,,HA scope. Standalone pilot.
+1.3.6.1.4.1.12356.101.13.2.1.1.13,fgHaStatsSyncDatimeSucc,fgHaStatsSyncDatimeSucc,DateAndTime,DateAndTime,read-only,current,yes,no,no,,HA scope. Standalone pilot.
+1.3.6.1.4.1.12356.101.13.2.1.1.14,fgHaStatsSyncDatimeUnsucc,fgHaStatsSyncDatimeUnsucc,DateAndTime,DateAndTime,read-only,current,yes,no,no,,HA scope. Standalone pilot.
+1.3.6.1.4.1.12356.101.13.2.1.1.15,fgHaStatsGlobalChecksum,fgHaStatsGlobalChecksum,DisplayString,DisplayString,read-only,current,yes,no,no,,HA scope. Standalone pilot.
+1.3.6.1.4.1.12356.101.13.2.1.1.16,fgHaStatsPrimarySerial,fgHaStatsMasterSerial,DisplayString,DisplayString,read-only,current,yes,no,no,,HA scope. Standalone pilot.
+1.3.6.1.4.1.12356.101.14.2.1,fgWcInfoName,fgWcInfoName,DisplayString,DisplayString,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.2.2,fgWcInfoLocation,fgWcInfoLocation,DisplayString,DisplayString,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.2.3,fgWcInfoWtpCapacity,fgWcInfoWtpCapacity,Unsigned32,Unsigned32,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.2.4,fgWcInfoWtpManaged,fgWcInfoWtpManaged,Unsigned32,Unsigned32,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.2.5,fgWcInfoWtpSessions,fgWcInfoWtpSessions,Gauge32,Gauge32,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.2.6,fgWcInfoStationCapacity,fgWcInfoStationCapacity,Unsigned32,Unsigned32,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.2.7,fgWcInfoStationCount,fgWcInfoStationCount,Gauge32,Gauge32,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.3.1.1,fgWcWtpConfigWtpId,fgWcWtpConfigWtpId,DisplayString,DisplayString,not-accessible,current,yes,no,no,,Index only. Use suffix of readable columns.
+1.3.6.1.4.1.12356.101.14.4.3.1.2,fgWcWtpConfigWtpAdmin,fgWcWtpConfigWtpAdmin,INTEGER,INTEGER,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.3.1.3,fgWcWtpConfigWtpName,fgWcWtpConfigWtpName,DisplayString,DisplayString,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.3.1.4,fgWcWtpConfigWtpLocation,fgWcWtpConfigWtpLocation,DisplayString,DisplayString,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.3.1.5,fgWcWtpConfigWtpProfile,fgWcWtpConfigWtpProfile,DisplayString,DisplayString,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.3.1.6,fgWcWtpConfigRadioEnable,fgWcWtpConfigRadioEnable,FnBoolState,FnBoolState,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.3.1.7,fgWcWtpConfigRadioAutoTxPowerControl,fgWcWtpConfigRadioAutoTxPowerControl,FnBoolState,FnBoolState,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.3.1.8,fgWcWtpConfigRadioAutoTxPowerLow,fgWcWtpConfigRadioAutoTxPowerLow,Integer32,Integer32,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.3.1.9,fgWcWtpConfigRadioAutoTxPowerHigh,fgWcWtpConfigRadioAutoTxPowerHigh,Integer32,Integer32,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.3.1.10,fgWcWtpConfigRadioTxPowerLevel,fgWcWtpConfigRadioTxPowerLevel,Gauge32,Gauge32,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.3.1.11,fgWcWtpConfigRadioBand,fgWcWtpConfigRadioBand,FgWcWtpRadioBandType,FgWcWtpRadioBandType,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.3.1.12,fgWcWtpConfigRadioApScan,fgWcWtpConfigRadioApScan,FnBoolState,FnBoolState,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.3.1.13,fgWcWtpConfigVapAll,fgWcWtpConfigVapAll,FnBoolState,FnBoolState,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.3.1.14,fgWcWtpConfigVaps,fgWcWtpConfigVaps,DisplayString,DisplayString,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.4.1.2,fgWcWtpSessionWtpIpAddressType,fgWcWtpSessionWtpIpAddressType,InetAddressType,InetAddressType,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.4.1.3,fgWcWtpSessionWtpIpAddress,fgWcWtpSessionWtpIpAddress,InetAddress,InetAddress,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.4.1.4,fgWcWtpSessionWtpLocalIpAddressType,fgWcWtpSessionWtpLocalIpAddressType,InetAddressType,InetAddressType,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.4.1.5,fgWcWtpSessionWtpLocalIpAddress,fgWcWtpSessionWtpLocalIpAddress,InetAddress,InetAddress,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.4.1.6,fgWcWtpSessionWtpBaseMacAddress,fgWcWtpSessionWtpBaseMacAddress,PhysAddress,PhysAddress,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.4.1.7,fgWcWtpSessionConnectionState,fgWcWtpSessionConnectionState,INTEGER,INTEGER,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.4.1.8,fgWcWtpSessionWtpUpTime,fgWcWtpSessionWtpUpTime,TimeTicks,TimeTicks,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.4.1.9,fgWcWtpSessionWtpDaemonUpTime,fgWcWtpSessionWtpDaemonUpTime,TimeTicks,TimeTicks,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.4.1.10,fgWcWtpSessionWtpSessionUpTime,fgWcWtpSessionWtpSessionUpTime,TimeTicks,TimeTicks,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.4.1.11,fgWcWtpSessionWtpProfileName,fgWcWtpSessionWtpProfileName,DisplayString,DisplayString,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.4.1.12,fgWcWtpSessionWtpModelNumber,fgWcWtpSessionWtpModelNumber,DisplayString,DisplayString,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.4.1.13,fgWcWtpSessionWtpHwVersion,fgWcWtpSessionWtpHwVersion,DisplayString,DisplayString,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.4.1.14,fgWcWtpSessionWtpSwVersion,fgWcWtpSessionWtpSwVersion,DisplayString,DisplayString,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.4.1.15,fgWcWtpSessionWtpBootVersion,fgWcWtpSessionWtpBootVersion,DisplayString,DisplayString,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.4.1.16,fgWcWtpSessionWtpRegionCode,fgWcWtpSessionWtpRegionCode,DisplayString,DisplayString,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.4.1.17,fgWcWtpSessionWtpStationCount,fgWcWtpSessionWtpStationCount,Gauge32,Gauge32,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.4.1.18,fgWcWtpSessionWtpByteRxCount,fgWcWtpSessionWtpByteRxCount,Counter64,Counter64,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.4.1.19,fgWcWtpSessionWtpByteTxCount,fgWcWtpSessionWtpByteTxCount,Counter64,Counter64,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.4.1.20,fgWcWtpSessionWtpCpuUsage,fgWcWtpSessionWtpCpuUsage,Gauge32,Gauge32,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.4.1.21,fgWcWtpSessionWtpMemoryUsage,fgWcWtpSessionWtpMemoryUsage,Gauge32,Gauge32,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.14.4.4.1.22,fgWcWtpSessionWtpMemoryCapacity,fgWcWtpSessionWtpMemoryCapacity,Unsigned32,Unsigned32,read-only,current,yes,no,no,,Wireless controller. Verify managed AP inventory separately.
+1.3.6.1.4.1.12356.101.20.2.1.1.2,fgNPUSessionTblSize,fgNPUSessionTblSize,Gauge32,Gauge32,read-only,current,no,no,yes,fgt.npu.size[{#SNMPINDEX}],Additional pilot coverage
+1.3.6.1.4.1.12356.101.20.2.1.1.3,fgNPUSessionCount,fgNPUSessionCount,Gauge32,Gauge32,read-only,current,no,no,yes,fgt.npu.count[{#SNMPINDEX}],Additional pilot coverage

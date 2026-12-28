@@ -1,6 +1,6 @@
 # FortiGate standalone by SNMP for Zabbix 7.4
 
-**0.1.0 · Pilot** · [Download template](https://raw.githubusercontent.com/kayesshu/zabbix-fortinet-snmp/main/templates/fortigate.yaml) · [Capability probe](../tools/probe_fortigate.py) · [Read-only verification SQL](../tools/verify-fortigate.sql)
+**0.2.0 · Pilot** · [Coverage and migration from mbdraks](fortigate-comparison.md) · [Download template](https://raw.githubusercontent.com/kayesshu/zabbix-fortinet-snmp/main/templates/fortigate.yaml) · [Capability probe](../tools/probe_fortigate.py) · [Read-only verification SQL](../tools/verify-fortigate.sql)
 
 One independent template for a directly polled standalone FortiGate with native SNMPv2c or SNMPv3. The pilot targets the FG-90G on FortiOS 7.6.9 with SD-WAN enabled and multi-VDOM mode disabled. The template requires Counter64 support. SNMPv1 is available only in the diagnostic probe. No external scripts or local MIB files are needed for Zabbix polling.
 
@@ -14,25 +14,27 @@ One independent template for a directly polled standalone FortiGate with native 
 
 ## Collection and troubleshooting
 
-The template uses 14 scheduled SNMP items and 10 dependent discovery rules. A single walk can take several SNMP requests. Raw walks have no history. The 8 dashboard pages are System, SD-WAN, Bandwidth, Errors and discards, Security, Hardware, Licensing and VPN.
+The template uses 17 scheduled SNMP items (four GETs and 13 walks) and 22 dependent discovery rules. A single walk can take several SNMP requests. Raw walks have no history. The 10 dashboard pages are System, SD-WAN, Bandwidth, Errors and discards, Security, Hardware, Licensing, VPN, Processors and Link capacity.
 
 | Collection | Interval | Details |
 |---|---|---|
-| SD-WAN | 30s | One row per check and member. Independent state, latency, jitter, loss, 64-bit packet totals and available bandwidth |
-| System | 1m | CPU, memory, uptime, active, NPU and IPv6 sessions, setup rates, storage when capacity is positive |
+| SD-WAN | 30s | One row per check and member. Independent state, latency, jitter, loss, 64-bit packet totals, available and used bandwidth, MOS and codec when reported |
+| System | 1m | CPU, memory including free and freeable, uptime, reboot reason, active, NPU and IPv6 sessions, setup rates, storage when capacity is positive |
+| Processors | 1m | Per-processor load, packet and drop rates, hardware session counts and table size |
 | Interface state, traffic and quality | 1m | Three separate walks. Counter64 octet deltas become bits per second. Interface speed uses ifHighSpeed |
-| Sensors, AV and IPS | 2m | Sensor alarm flag and unmodified reading. Security counters become event rates per index |
+| Interface attributes | 5m | Aliases, descriptions, types, duplex, estimated and measured bandwidth |
+| Sensors, AV and IPS | 2m | Sensor alarm flag and unmodified reading. Security counters become event rates per index, including IPS severity and detection method |
 | IPsec | 5m | Active SA tunnel count, tunnel state and traffic for discovered rows. Full index suffixes are preserved |
-| Identity | 1h | Model OID, firmware and serial number. Restrict access to host inventory |
+| Identity | 1h | Model OID, firmware, serial number, system name and description, AV and IPS database versions. Restrict access to host inventory |
 | FortiGuard | 6h | Count and per-entry expiry text. See Latest data for individual contracts |
 
-The SD-WAN discovery requires the check name, interface, member sequence and state. Optional performance readings can be missing without removing the state. Loss outside 0–100% and malformed measurements are discarded. The latency and jitter displays assume milliseconds for plain decimal strings. Verify these against FortiOS. Available kbps are multiplied by 1000 for bps. Health-check packets are cumulative totals. An alive path can still fail an SLA target.
+The SD-WAN discovery requires the check name, interface, member sequence and state. Optional performance readings can be missing without removing the state. Loss outside 0–100% and malformed measurements are discarded. The latency and jitter displays assume milliseconds for plain decimal strings. Verify these against FortiOS. Available and used kbps are multiplied by 1000 for bps. Health-check packets are cumulative totals. Voice discovery requires a numeric MOS from 1 to 5. An alive path can still fail an SLA target.
 
 The device supplies sensor readings and contract expiry as strings. This pilot uses the hardware alarm flag. It makes no temperature unit guesses and does not generate license countdown alarms. A disk capacity of zero yields no disk items. An empty IPsec table yields no tunnel items. Compare the active-SA count and device inventory independently if tunnels are expected.
 
 ## Alerts and tuning
 
-- The SNMP outage trigger uses five minutes without agent uptime. Other alerts depend on it. CPU and memory warnings default to 90% over three samples.
+- The SNMP outage trigger uses five minutes without agent uptime. Other alerts depend on it. CPU and memory warnings default to 90% over three samples. Per-processor load uses `{$FGT.CORE.WARN}` at 95% over three samples.
 - SD-WAN dead and unavailable are separate conditions after two and three consecutive samples respectively. The default performance warnings use 150 ms latency, 40 ms jitter and 5% loss. They are illustrative, independent of FortiOS SLA settings. Set the three `{$FGT.SDWAN.*.WARN}` macros to your policy before routing alerts.
 - The minimum interface row count defaults to 1 per group. Optional inventory minimums default to 0. Set host-level `{$FGT.SDWAN.MIN}` to the stable number of expected check/member pairs to catch missing rows even if the device's reported total drops too. Use known stable minima for other groups. The SD-WAN reported-count consistency check remains active.
 - Interface-down and tunnel-down alarms are opt-in. Set `{$FGT.LINK.ALERT:"wan1"}` to 1 for an exact interface name or `{$FGT.IPSEC.ALERT:"3.4"}` to 1 for an expected full tunnel index. Interface filtering uses `{$FGT.IF.MATCHES}`. Renumbering can change row identity, so recheck indexes after configuration changes. Discovery disables lost objects after 1 hour and deletes them after 30 days.
@@ -43,11 +45,11 @@ For a MySQL or MariaDB installation with SQL history, run the following from the
 mysql --table --database=zabbix < tools/verify-fortigate.sql
 ```
 
-Check for 14 direct items, 10 rules, zero unsupported checks, current samples and expected row counts. A zero value and a missing sample mean different things. Keep hostnames and output private.
+Check for 17 direct items, 22 rules, zero unsupported checks, current samples and expected row counts. A zero value and a missing sample mean different things. Keep hostnames and output private.
 
 ## Validation scope
 
-A clean Zabbix 7.4.14 PostgreSQL lab imported and reimported the template alongside the built-in FortiGate template and the separate FortiSwitch release. Accelerated five-second polling against two synthetic v2c agents exercised Counter64 rates, available bandwidth, optional inventory, composite tunnel indexes, a malformed latency value, a dead path and recovery, and a distinct unavailable path. Both profiles had zero unsupported items at the check. The probe tests include SNMPv3 authPriv on loopback. Full template polling via v3, dashboard rendering, long-term behavior and deployment on physical hardware still need validation. The field probe alone cannot establish those results.
+A clean Zabbix 7.4.14 PostgreSQL lab imported and reimported the template alongside the built-in FortiGate template and the separate FortiSwitch release. Accelerated five-second polling against two synthetic v2c agents exercised Counter64 rates, available bandwidth, optional inventory, composite tunnel indexes, a malformed latency value, a dead path and recovery, and a distinct unavailable path. Both profiles had zero unsupported items at the 0.2.0 check with 705 and 106 discovered items. The lab also verified NP7Lite packet rates, IPS severity rates, measured and used bandwidth, and MOS filtering. This was an accelerated functional check. Actual traffic and response times depend on the target. The probe tests include SNMPv3 authPriv on loopback. Full template polling via v3, dashboard rendering, long-term behavior and deployment on physical hardware still need validation. The field probe alone cannot establish those results.
 
 ## Choose the protocol
 
@@ -95,14 +97,15 @@ Use a private terminal. Hidden prompts use a temporary mode-0600 Net-SNMP profil
 python3 tools/probe_fortigate.py --mib-only --mibs /private/CORE.mib /private/GATE.mib
 ```
 
-This mode needs neither SNMP credentials nor a target. It compares 43 selected identifiers and base syntax tokens. It recognizes simple parent/arc declarations and never uses file content as commands or poll targets. It cannot validate every SMI definition or unit. Without files, `mibAudit` is null. Keep MIBs outside the repository.
+This mode needs neither SNMP credentials nor a target. It compares 83 selected identifiers (82 Fortinet objects and the model identifier) and base syntax tokens. It recognizes simple parent/arc declarations and never uses file content as commands or poll targets. It cannot validate every SMI definition or unit. Without files, `mibAudit` is null. Keep MIBs outside the repository.
 
 ## Interpret the report
 
-- `mibAudit.differences` should be empty when all selected declarations match. Review any mismatch before selecting template objects. An unresolved definition can also reflect a different file layout. Both Counter32 and Gauge32 are supported for the two SD-WAN available bandwidth columns. `changedSyntax` lists differences from the pinned reference, including accepted variants. The probe skips unresolved OIDs, moved objects and unsupported syntax changes.
+- `mibAudit.differences` should be empty when all selected declarations match. Review any mismatch before selecting template objects. An unresolved definition can also reflect a different file layout. Both Counter32 and Gauge32 are supported for all six SD-WAN available and used bandwidth columns. `changedSyntax` lists differences from the pinned reference, including accepted variants. The probe skips unresolved OIDs, moved objects and unsupported syntax changes.
 - `fg90g` checks the numeric model ID. `firmwareMatches769` checks the reported version string. Verify the firmware separately if that scalar is unavailable.
 - `scalars` contains GET outcomes. A supported disk counter with zero capacity is insufficient evidence of usable storage. The serial number check reports only readability.
 - Each column shows `[result, usable row count, observed value types]`. `complete` counts indexes shared by all columns in that group. `partial` counts indexes missing at least one column. Missing optional columns, denied access and timeouts need separate interpretation.
+- Compare `processorTypes`, `processorLoad`, `processorPackets` and `npuSessions`. A reported processor type alone does not establish support for all counters. Probe complete counts require every column in the group. Discovery can retain rows with fewer columns, for example packet RX and TX without TX drops. Missing optional values can leave items without samples. Check freshness as well as unsupported state.
 - `basicReadable` checks basic inventory. V1 reports `traffic32`, marks Counter64 metrics as `requiresV2OrV3` and leaves `coreCandidate` false. A 32-bit octet counter can wrap in about 34 seconds at 1 Gbit/s. Use v3 for reliable high-speed traffic monitoring.
 - `coreCandidate` requires readable basic system metrics, at least one complete interface row in each of state, traffic and quality, and Counter64 octet columns. Review partial rows and compare with the device inventory separately.
 - `sdwan` summarizes health-check/member pairs. Compare `advertisedRows`, `usableLinks`, `alive`, `dead` and `unavailable` with the FortiGate Performance SLA view at the same time. One physical link can appear in several checks. An alive link can still miss a configured SLA target. No rows can mean there are no applicable configured health checks or that the SNMP view omits them.
@@ -123,7 +126,7 @@ The [pinned public MIB directory](https://github.com/librenms/librenms/tree/d1de
 | `fgVWLHealthCheckLinkEntry` | `1.3.6.1.4.1.12356.101.4.9.2.1`, indexed by health-check link ID |
 | SD-WAN columns 2, 3, 14 and 4 | Check name, member sequence, interface and state. Alive is 0, dead is 1 and newer revisions support unavailable as 2 |
 | SD-WAN columns 5, 6 and 9 | Latency, jitter and packet loss are DisplayString values. Confirm units on the device |
-| SD-WAN columns 11 and 12 | Available bandwidth in kbps. Never apply octet rate conversion to these readings |
+| SD-WAN columns 11–13 and 15–17 | Available and used bandwidth in kbps. Never apply octet rate conversion to these readings |
 | `fgHwSensorEntValue` | Text with sensor-dependent meaning |
 | `fgVpnTunEntStatus` | Down is 1 and up is 2. Preserve complete index suffixes |
 

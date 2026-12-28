@@ -7,6 +7,7 @@ on:
       - 'tests/test_fortigate.py'
       - 'tests/test_fortigate_template.py'
       - 'templates/fortigate.yaml'
+      - 'docs/fortigate-oid-comparison.csv'
       - '.github/workflows/fortigate-probe.yml'
 permissions:
   contents: read

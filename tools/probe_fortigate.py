@@ -18,6 +18,47 @@ U = "1.3.6.1.2.1.1.3.0"
 ID = "1.3.6.1.2.1.1.2.0"
 # Base OIDs, without the .0 scalar instance. No OID comes from user-supplied files.
 VENDOR = {
+    "fgSysRebootReason": ("1.3.6.1.4.1.12356.101.4.1.23", "DisplayString"),
+    "fgSysFreeMemUsage": ("1.3.6.1.4.1.12356.101.4.1.36", "Gauge32"),
+    "fgSysFreeableMemUsage": ("1.3.6.1.4.1.12356.101.4.1.37", "Gauge32"),
+    "fgSysSesRate30": ("1.3.6.1.4.1.12356.101.4.1.13", "Gauge32"),
+    "fgSysSesRate60": ("1.3.6.1.4.1.12356.101.4.1.14", "Gauge32"),
+    "fgSysSes6Rate1": ("1.3.6.1.4.1.12356.101.4.1.16", "Gauge32"),
+    "fgSysNpuSesRate1": ("1.3.6.1.4.1.12356.101.4.1.25", "Gauge32"),
+    "fgSysNpuSes6Count": ("1.3.6.1.4.1.12356.101.4.1.29", "Gauge32"),
+    "fgSysVersionAv": ("1.3.6.1.4.1.12356.101.4.2.1", "DisplayString"),
+    "fgSysVersionIps": ("1.3.6.1.4.1.12356.101.4.2.2", "DisplayString"),
+    "fgSysVersionAvEt": ("1.3.6.1.4.1.12356.101.4.2.3", "DisplayString"),
+    "fgSysVersionIpsEt": ("1.3.6.1.4.1.12356.101.4.2.4", "DisplayString"),
+    "fgProcessorType": ("1.3.6.1.4.1.12356.101.4.4.2.1.4", "AutonomousType"),
+    "fgProcessorUsage": ("1.3.6.1.4.1.12356.101.4.4.2.1.2", "Gauge32"),
+    "fgProcessorUsage5sec": ("1.3.6.1.4.1.12356.101.4.4.2.1.3", "Gauge32"),
+    "fgProcessorUserUsage": ("1.3.6.1.4.1.12356.101.4.4.2.1.9", "Gauge32"),
+    "fgProcessorSysUsage": ("1.3.6.1.4.1.12356.101.4.4.2.1.10", "Gauge32"),
+    "fgProcessorPktRxCount": ("1.3.6.1.4.1.12356.101.4.4.2.1.6", "Counter64"),
+    "fgProcessorPktTxCount": ("1.3.6.1.4.1.12356.101.4.4.2.1.7", "Counter64"),
+    "fgProcessorPktDroppedCount": ("1.3.6.1.4.1.12356.101.4.4.2.1.8", "Counter64"),
+    "fgProcessorPktTxDroppedCount": ("1.3.6.1.4.1.12356.101.4.4.2.1.11", "Counter64"),
+    "fgNPUSessionCount": ("1.3.6.1.4.1.12356.101.20.2.1.1.3", "Gauge32"),
+    "fgNPUSessionTblSize": ("1.3.6.1.4.1.12356.101.20.2.1.1.2", "Gauge32"),
+    "fgIntfEntEstUpBandwidth": ("1.3.6.1.4.1.12356.101.7.2.1.1.2", "Unsigned32"),
+    "fgIntfEntEstDownBandwidth": ("1.3.6.1.4.1.12356.101.7.2.1.1.3", "Unsigned32"),
+    "fgIntfEntMeaUpBandwidth": ("1.3.6.1.4.1.12356.101.7.2.1.1.4", "Unsigned32"),
+    "fgIntfEntMeaDownBandwidth": ("1.3.6.1.4.1.12356.101.7.2.1.1.5", "Unsigned32"),
+    "fgVWLHealthCheckLinkUsedBandwidthIn": ("1.3.6.1.4.1.12356.101.4.9.2.1.15", "Counter32"),
+    "fgVWLHealthCheckLinkUsedBandwidthOut": ("1.3.6.1.4.1.12356.101.4.9.2.1.16", "Counter32"),
+    "fgVWLHealthCheckLinkUsedBandwidthBi": ("1.3.6.1.4.1.12356.101.4.9.2.1.17", "Counter32"),
+    "fgVWLHealthCheckLinkBandwidthBi": ("1.3.6.1.4.1.12356.101.4.9.2.1.13", "Counter32"),
+    "fgVWLHealthCheckLinkMOS": ("1.3.6.1.4.1.12356.101.4.9.2.1.19", "DisplayString"),
+    "fgVWLHealthCheckLinkMOSCodec": ("1.3.6.1.4.1.12356.101.4.9.2.1.18", "DisplayString"),
+    "fgIpsCritSevDetections": ("1.3.6.1.4.1.12356.101.9.2.1.1.3", "Counter32"),
+    "fgIpsHighSevDetections": ("1.3.6.1.4.1.12356.101.9.2.1.1.4", "Counter32"),
+    "fgIpsMedSevDetections": ("1.3.6.1.4.1.12356.101.9.2.1.1.5", "Counter32"),
+    "fgIpsLowSevDetections": ("1.3.6.1.4.1.12356.101.9.2.1.1.6", "Counter32"),
+    "fgIpsInfoSevDetections": ("1.3.6.1.4.1.12356.101.9.2.1.1.7", "Counter32"),
+    "fgIpsSignatureDetections": ("1.3.6.1.4.1.12356.101.9.2.1.1.8", "Counter32"),
+    "fgIpsAnomalyDetections": ("1.3.6.1.4.1.12356.101.9.2.1.1.9", "Counter32"),
+
     "fgt90g": ("1.3.6.1.4.1.12356.101.1.942", "-"),
     "fnSysSerial": ("1.3.6.1.4.1.12356.100.1.1.1", "DisplayString"),
     "fgSysVersion": ("1.3.6.1.4.1.12356.101.4.1.1", "DisplayString"),
@@ -63,6 +104,19 @@ VENDOR = {
     "fgIpsIntrusionsBlocked": ("1.3.6.1.4.1.12356.101.9.2.1.1.2", "Counter32"),
 }
 SCALARS = (
+    "fgSysRebootReason",
+    "fgSysFreeMemUsage",
+    "fgSysFreeableMemUsage",
+    "fgSysSesRate30",
+    "fgSysSesRate60",
+    "fgSysSes6Rate1",
+    "fgSysNpuSesRate1",
+    "fgSysNpuSes6Count",
+    "fgSysVersionAv",
+    "fgSysVersionIps",
+    "fgSysVersionAvEt",
+    "fgSysVersionIpsEt",
+
     "fnSysSerial",
     "fgSysVersion",
     "fgSysCpuUsage",
@@ -82,6 +136,10 @@ SCALARS = (
     "fgLicContractCount",
 )
 STANDARD = {
+    "ifAlias": "1.3.6.1.2.1.31.1.1.1.18",
+    "ifType": "1.3.6.1.2.1.2.2.1.3",
+    "ifDescr": "1.3.6.1.2.1.2.2.1.2",
+    "dot3StatsDuplexStatus": "1.3.6.1.2.1.10.7.2.1.19",
     "ifName": "1.3.6.1.2.1.31.1.1.1.1",
     "ifAdminStatus": "1.3.6.1.2.1.2.2.1.7",
     "ifOperStatus": "1.3.6.1.2.1.2.2.1.8",
@@ -97,6 +155,19 @@ STANDARD = {
     "ifOutDiscards": "1.3.6.1.2.1.2.2.1.19",
 }
 GROUPS = {
+    "processorLoad": ["fgProcessorType", "fgProcessorUsage", "fgProcessorUsage5sec", "fgProcessorUserUsage", "fgProcessorSysUsage"],
+    "processorPackets": ["fgProcessorType", "fgProcessorPktRxCount", "fgProcessorPktTxCount", "fgProcessorPktDroppedCount", "fgProcessorPktTxDroppedCount"],
+    "npuSessions": ["fgNPUSessionCount", "fgNPUSessionTblSize"],
+    "estimated": ["ifName", "fgIntfEntEstUpBandwidth", "fgIntfEntEstDownBandwidth"],
+    "measured": ["ifName", "fgIntfEntMeaUpBandwidth", "fgIntfEntMeaDownBandwidth"],
+    "interfaceDetails": ["ifName", "ifType", "ifDescr", "ifAlias"],
+    "duplex": ["ifName", "dot3StatsDuplexStatus"],
+    "sdwanUsed": ["fgVWLHealthCheckLinkUsedBandwidthIn", "fgVWLHealthCheckLinkUsedBandwidthOut", "fgVWLHealthCheckLinkUsedBandwidthBi"],
+    "sdwanBi": ["fgVWLHealthCheckLinkBandwidthBi"],
+    "sdwanVoice": ["fgVWLHealthCheckLinkMOS", "fgVWLHealthCheckLinkMOSCodec"],
+    "ipsSeverity": ["fgIpsCritSevDetections", "fgIpsHighSevDetections", "fgIpsMedSevDetections", "fgIpsLowSevDetections", "fgIpsInfoSevDetections"],
+    "ipsMethod": ["fgIpsSignatureDetections", "fgIpsAnomalyDetections"],
+
     "state": ["ifName", "ifAdminStatus", "ifOperStatus"],
     "traffic": ["ifName", "ifHCInOctets", "ifHCOutOctets", "ifHighSpeed"],
     "traffic32": ["ifName", "ifInOctets", "ifOutOctets", "ifSpeed"],
@@ -234,7 +305,8 @@ def audit_mibs(core, gate):
             differences[key] = "oidMismatch"
         elif syntax.get(key) != kind:
             # Newer FortiOS MIBs represent available kbps as a gauge.
-            if key not in GROUPS["sdwanBandwidth"] or syntax.get(key) != "Gauge32":
+            if not (key.startswith("fgVWLHealthCheckLink") and "Bandwidth" in key
+                    and kind == "Counter32" and syntax.get(key) == "Gauge32"):
                 differences[key] = "syntaxMismatch"
             # Only emit known type tokens, even if a local MIB contains unusual text.
             known = {"Counter32", "Counter64", "Gauge32", "Gauge64", "Unsigned32",
@@ -364,6 +436,14 @@ def inventory(a):
             "complete": len(common), "partial": len(set.union(*indexes) - common),
             "columns": {n: columns[n] for n in names},
         }
+    # No device labels or raw readings in the report. Keep optional rows independent.
+    types = {}
+    for raw in data["fgProcessorType"].values():
+        match = re.fullmatch(r"\.?1\.3\.6\.1\.4\.1\.12356\.101\.4\.4\.3\.(\d+)", plain(raw))
+        number = match[1] if match else ""
+        label = {"9": "NP6Lite", "10": "NP7", "11": "NP6XLite", "12": "NP7Lite"}.get(number, "other")
+        types[label] = types.get(label, 0) + 1
+    report["processorTypes"] = types
     report["sdwan"] = summarize_sdwan(data, values["fgVWLHealthCheckLinkNumber"])
     report["basicReadable"] = (
         all(report["scalars"][n] == "ok" for n in

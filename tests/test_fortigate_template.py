@@ -1,4 +1,5 @@
 """Regression checks for the single FortiGate template. No credentials or SNMP required."""
+import csv
 import json
 from pathlib import Path
 import shutil
@@ -41,11 +42,11 @@ class GateTemplateTests(unittest.TestCase):
         keys = [v["key"] for v in visit(GATE) if "key" in v and "uuid" in v]
         self.assertTrue(all(k.startswith("fgt.") for k in keys))
         self.assertEqual(len(keys), len(set(keys)))
-        self.assertEqual(len(GATE["dashboards"][0]["pages"]), 8)
+        self.assertEqual(len(GATE["dashboards"][0]["pages"]), 10)
 
     def test_master_links(self):
         masters = {key for key, item in ITEMS.items() if item["type"] == "SNMP_AGENT"}
-        self.assertEqual(len(masters), 14)
+        self.assertEqual(len(masters), 17)
         for obj in visit(GATE):
             if "master_item" in obj:
                 self.assertIn(obj["master_item"]["key"], masters)
@@ -66,6 +67,19 @@ class GateTemplateTests(unittest.TestCase):
             self.assertIn(STANDARD[col], traffic)
         for col in ("ifInOctets", "ifOutOctets"):
             self.assertNotIn(STANDARD[col], traffic)
+
+    def test_legacy_crosswalk(self):
+        with (ROOT / "docs/fortigate-oid-comparison.csv").open(newline="") as source:
+            rows = list(csv.DictReader(source))
+        self.assertEqual(len(rows), 199)
+        self.assertEqual(len({r["base_oid"] for r in rows}), len(rows))
+        legacy = [r for r in rows if r["mbdraks_2_1_0"] == "yes"]
+        current = [r for r in rows if r["pilot_0_2_0"] == "yes"]
+        self.assertEqual((len(legacy), len(current)), (164, 100))
+        self.assertEqual(sum(r["target_access"] == "not-accessible" for r in legacy), 5)
+        self.assertFalse(any(r["target_access"] == "not-accessible" for r in current))
+        self.assertEqual({r["object"]: r["base_oid"] for r in current if r["target_access"]},
+                         {k: v[0] for k, v in VENDOR.items() if k != "fgt90g"})
 
     def test_optional_features(self):
         macros = {m["macro"]: m["value"] for m in GATE["macros"]}
@@ -93,9 +107,9 @@ class GateTemplateTests(unittest.TestCase):
                 js = proto["preprocessing"][-1]["parameters"][0]
                 self.assertEqual(run(js, ["0", "2.5", "1.5%" if loss else "1.5 ms", "N/A", "", "-1", "101"]),
                                  [0, 2.5, 1.5, None, None, None, None if loss else 101])
-        for name in ("ipsec", "sdwan", "sensors", "av", "ips", "contracts"):
+        for name in RULES.keys() - {"state", "traffic", "quality", "disk"}:
             js = RULES[name]["preprocessing"][1]["parameters"][0]
-            empty = json.dumps([{"{#SNMPINDEX}": "0", "{#ANCHOR}": "1"}])
+            empty = json.dumps([{"{#SNMPINDEX}": "0", "{#KEEP}": "1", "{#ANCHOR}": "1"}])
             self.assertEqual(run(js, [empty]), ["[]"])
         js = RULES["disk"]["preprocessing"][1]["parameters"][0]
         rows = [json.dumps([{"{#SNMPINDEX}": "0", "{#C0}": c, "{#C1}": "0"}]) for c in ("0", "300")]
@@ -103,3 +117,11 @@ class GateTemplateTests(unittest.TestCase):
         js = RULES["sdwan"]["preprocessing"][1]["parameters"][0]
         row = {"{#SNMPINDEX}": "42", "{#C0}": "check", "{#C1}": "wan", "{#C2}": "8", "{#C3}": "2"}
         self.assertEqual(json.loads(run(js, [json.dumps([row])])[0])[0]["{#SNMPINDEX}"], "42")
+
+        js = RULES["voice"]["preprocessing"][1]["parameters"][0]
+        scores = [json.dumps([{**row, "{#C3}": v}]) for v in ("0", "1", "4.35", "5", "6", "N/A")]
+        self.assertEqual([len(json.loads(r)) for r in run(js, scores)], [0, 1, 1, 1, 0, 0])
+        js = RULES["packet"]["preprocessing"][1]["parameters"][0]
+        row = {"{#SNMPINDEX}": "7", "{#C0}": ".1.3.6.1.4.1.12356.101.4.4.3.12",
+               "{#C1}": "0", "{#C2}": "167"}
+        self.assertEqual(json.loads(run(js, [json.dumps([row])])[0])[0]["{#LABEL}"], "NP7Lite #7")
