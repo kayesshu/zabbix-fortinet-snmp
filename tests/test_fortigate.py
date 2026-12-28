@@ -138,7 +138,8 @@ class GateTests(unittest.TestCase):
         self.assertEqual(out["scalars"]["fgSysUpTime"], "requiresV2OrV3")
 
     def test_v3_privacy_selection(self):
-        for args, selected in (([], None), (["--ask-v3"], "AES"),
+        for args, selected in (([], None), (["--ask-v3"], "AES-256"),
+                               (["--ask-v3", "--priv", "AES128"], "AES"),
                                (["--ask-v3", "--priv", "aes-256"], "AES-256"),
                                (["--priv", "AES256"], "AES-256")):
             argv = ["probe", "localhost", "--version", "3", "--identity-only"] + args
@@ -162,6 +163,42 @@ class GateTests(unittest.TestCase):
                 else:
                     self.assertNotIn("-x", cmd)
 
+    def test_v3_passphrase_errors_are_local_and_specific(self):
+        argv = ["probe", "localhost", "--version", "3", "--ask-v3"]
+        for prompts, error in ((["test", "short!"], "Authentication passphrase"),
+                               (["test", "valid&$!", "tiny#"], "Privacy passphrase"),
+                               (["test", "valid&$!", "two\nlines"], "single line")):
+            with patch.object(sys, "argv", argv), patch.object(shutil, "which", return_value="snmpget"), \
+                    patch.object(fg.getpass, "getpass", side_effect=prompts), \
+                    patch.object(subprocess, "run") as run, redirect_stderr(io.StringIO()) as err, \
+                    self.assertRaises(SystemExit):
+                fg.main()
+            run.assert_not_called()
+            self.assertIn(error, err.getvalue())
+            for secret in prompts[1:]:
+                self.assertNotIn(secret, err.getvalue())
+
+    def test_v3_temporary_profile(self):
+        argv = ["probe", "localhost", "--version", "3", "--ask-v3"]
+        prompts = ["test", " #$[] \"abc\\def' ", " prívacy#{};* "]
+        profiles = []
+
+        def inspect(args):
+            path = Path(args.client_env["SNMPCONFPATH"]) / "snmp.conf"
+            profiles.append(path)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            content = path.read_text()
+            for name in ("defAuthMasterKey", "defPrivMasterKey"):
+                self.assertRegex(content, name + r" 0x[a-f0-9]{64}\n")
+            for secret in prompts[1:]:
+                self.assertNotIn(secret, content)
+            return 0
+
+        with patch.object(sys, "argv", argv), patch.object(shutil, "which", return_value="snmpget"), \
+                patch.object(fg.getpass, "getpass", side_effect=prompts), patch.object(fg, "probe", inspect):
+            self.assertEqual(fg.main(), 0)
+        self.assertFalse(profiles[0].exists())
+
     def test_privacy_requires_v3(self):
         for version in ("1", "2c"):
             argv = ["probe", "localhost", "--version", version, "--priv", "AES256"]
@@ -180,11 +217,13 @@ class GateTests(unittest.TestCase):
             config = Path(d) / "snmpd.conf"
             user = "test_" + secrets.token_hex(4)
             community, auth, priv = [secrets.token_hex(14) for _ in range(3)]
+            auth += "#$&()[]{};,^*?<>|"
+            priv += " $ #@!%&*()[]{};="
             config.write_text(
                 f"agentAddress udp:{target}\nsysObjectID .1.3.6.1.4.1.12356.101.1.942\n"
                 f"rocommunity {community} 127.0.0.1\n"
-                f"createUser {user} SHA-256 {auth} AES {priv}\nrouser {user} priv\n"
-                f"createUser {user}_256 SHA-256 {auth} AES-256 {priv}\nrouser {user}_256 priv\n")
+                f"createUser {user} SHA-256 {auth} AES \"{priv}\"\nrouser {user} priv\n"
+                f"createUser {user}_256 SHA-256 {auth} AES-256 \"{priv}\"\nrouser {user}_256 priv\n")
             proc = subprocess.Popen(
                 ["snmpd", "-f", "-Lo", "-C", "-c", str(config), "-p", d + "/pid"],
                 env=dict(os.environ, SNMP_PERSISTENT_DIR=d + "/state", HOME=d, MIBS=""),
@@ -198,8 +237,9 @@ class GateTests(unittest.TestCase):
                     argv += ["--ask-v3"] if version == "3" else ["--ask-community"]
                     prompts = [user, auth, priv] if version == "3" else [community]
                     if aes256:
-                        argv += ["--priv", "AES256"]
                         prompts[0] += "_256"
+                    elif version == "3":
+                        argv += ["--priv", "AES128"]
                     for quick in (True, False):
                         stdout, stderr = io.StringIO(), io.StringIO()
                         with patch.object(sys, "argv", argv + (["--identity-only"] if quick else [])), \

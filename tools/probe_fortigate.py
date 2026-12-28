@@ -4,6 +4,7 @@
 import argparse
 import datetime
 import getpass
+import hashlib
 import ipaddress
 import json
 import os
@@ -477,6 +478,23 @@ def probe(a):
     return 0 if result["basicReadable" if a.version == "1" else "coreCandidate"] else 1
 
 
+def prompt_master_key(protocol, field):
+    """Encode an SNMPv3 USM passphrase as a SHA-256 Ku for Net-SNMP."""
+    secret = getpass.getpass(f"{protocol} {field} passphrase (hidden): ").encode("utf-8")
+    field = field.capitalize()
+    if len(secret) < 8:
+        raise ValueError(f"{field} passphrase must be at least 8 bytes.")
+    if any(c in secret for c in (0, 10, 13)):
+        raise ValueError(f"{field} passphrase must be a single line without NUL bytes.")
+    # RFC 3414 A.2 with SHA-256 (RFC 7860). Keep punctuation and spaces
+    # out of the config parser. Net-SNMP handles engine-specific localization.
+    size = 1 << 20
+    whole, remainder = divmod(size, len(secret))
+    digest = hashlib.sha256(secret * whole)
+    digest.update(secret[:remainder])
+    return "0x" + digest.hexdigest()
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("target", nargs="?", help="DNS name or IPv4 address with optional :port")
@@ -485,7 +503,7 @@ def main():
     p.add_argument("--ask-v3", action="store_true", help="Prompt for v3 authPriv credentials (SHA-256)")
     p.add_argument("--priv", "--priv-protocol", choices=("AES128", "AES256"),
                    type=lambda s: s.upper().replace("AES-", "AES", 1),
-                   help="SNMPv3 privacy protocol. Defaults to AES128 for --ask-v3, otherwise the client profile.")
+                   help="SNMPv3 privacy protocol. Defaults to AES256 for --ask-v3, otherwise the client profile.")
     p.add_argument("--repetitions", type=int, default=5, choices=range(1, 26))
     p.add_argument("--timeout", type=int, default=3, choices=range(1, 11))
     p.add_argument("--retries", type=int, default=1, choices=range(0, 4))
@@ -500,7 +518,7 @@ def main():
     if a.priv and (a.version != "3" or a.mib_only):
         p.error("--priv requires an SNMPv3 query with --version 3.")
     if a.ask_v3 and not a.priv:
-        a.priv = "AES128"
+        a.priv = "AES256"
     if a.version == "2":
         a.version = "2c"
     a.audit = None
@@ -538,14 +556,16 @@ def main():
     try:
         if a.ask_v3:
             user = getpass.getpass("SNMPv3 username (hidden): ")
-            auth = getpass.getpass("SHA-256 authentication passphrase (hidden): ")
-            priv = getpass.getpass(f"AES-{a.priv[3:]} privacy passphrase (hidden): ")
             if not re.fullmatch(r"[a-zA-Z0-9_.@-]{1,32}", user):
                 p.error("Use a protected profile for other username formats.")
-            if not all(re.fullmatch(r"[A-Za-z0-9_@.!%+~:/=-]{8,}", x) for x in (auth, priv)):
-                p.error("Use at least 8 characters and a protected profile for special characters.")
-            config = {"defSecurityName": user, "defAuthType": "SHA-256",
-                      "defAuthPassphrase": auth, "defPrivPassphrase": priv}
+            try:
+                config = {"defSecurityName": user, "defAuthType": "SHA-256",
+                          "defAuthMasterKey": prompt_master_key("SHA-256", "authentication"),
+                          "defPrivMasterKey": prompt_master_key(f"AES-{a.priv[3:]}", "privacy")}
+            except UnicodeError:
+                p.error("Enter the passphrase in a UTF-8 terminal.")
+            except ValueError as exc:
+                p.error(str(exc))
         else:
             secret = getpass.getpass("SNMPv" + a.version + " read community (hidden): ")
             if not re.fullmatch(r"[A-Za-z0-9_@.!%+~:/=-]+", secret):

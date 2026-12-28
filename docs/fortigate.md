@@ -59,15 +59,15 @@ Run on the polling server using Python 3.9+ and Net-SNMP clients. Supply one man
 |---|---|---|
 | v1 | `--version 1 --ask-community` | GET and GETNEXT via snmpget and snmpwalk. Uses 32-bit interface counters |
 | v2c | `--version 2c --ask-community` | GET and GETBULK via snmpget and snmpbulkwalk. Also accepts `--version 2` |
-| v3 | `--version 3 --ask-v3 --priv AES256` | SHA-256 authentication and AES-256 privacy |
-| v3 | `--version 3 --ask-v3 --priv AES128` | SHA-256 authentication and AES-128 privacy (prompted default) |
+| v3 | `--version 3 --ask-v3` | SHA-256 authentication and AES-256 privacy (prompted default) |
+| v3 | `--version 3 --ask-v3 --priv AES128` | SHA-256 authentication and AES-128 privacy |
 
 First run an identity check with the same version and port as Zabbix. Select one command. Replace the documentation address with your private management address.
 
 ```sh
 python3 tools/probe_fortigate.py 192.0.2.1 --version 1 --ask-community --identity-only
 python3 tools/probe_fortigate.py 192.0.2.1 --version 2c --ask-community --identity-only
-python3 tools/probe_fortigate.py 192.0.2.1 --version 3 --ask-v3 --priv AES256 --identity-only
+python3 tools/probe_fortigate.py 192.0.2.1 --version 3 --ask-v3 --identity-only
 ```
 
 This checks only sysUpTime and sysObjectID. A timeout leaves the model unknown. If Zabbix works, check the target interface, version, port, community or user and the source address selected by `ip route get 192.0.2.1`. When Zabbix binds a different local address, append `--source-ip LOCAL_IPV4` to a prompted run. Check the SNMP access view and local-in policy. A v1 response does not imply v2c is enabled.
@@ -77,15 +77,15 @@ This checks only sysUpTime and sysObjectID. A timeout leaves the model unknown. 
 Remove `--identity-only` to query additional read-only scalars and tables after confirming the FG-90G model. Defaults are 5 repetitions for GETBULK, 3 seconds and 1 retry. Each column is walked separately. The optional local MIB check accepts either filename as long as CORE comes first.
 
 ```sh
-python3 tools/probe_fortigate.py 192.0.2.1 --version 3 --ask-v3 --priv AES256 \
+python3 tools/probe_fortigate.py 192.0.2.1 --version 3 --ask-v3 \
   --mibs '/private/FORTINET-CORE-MIB.mib' '/private/FORTINET-FORTIGATE-MIB.mib' \
   > fortigate-report.json
 cat fortigate-report.json
 ```
 
-Match the working Zabbix SNMP interface. The examples use SHA-256 and AES-256. The probe passes `-x AES-256` to both Net-SNMP clients and reports `privacyProtocol` in the JSON. If the client rejects the protocol, check the `-x` options in `snmpget -h` and `snmpbulkwalk -h` on the polling server. Use a Net-SNMP build with AES-256 support. The probe never retries with a weaker algorithm. Without `--ask-v3` or `--priv`, a v3 query uses the privacy protocol in your Net-SNMP profile.
+**Default change** — `--version 3 --ask-v3` now uses SHA-256 and AES-256. You can also specify `--priv AES256` explicitly. If your Zabbix interface uses AES-128, add `--priv AES128`. The probe passes `-x AES-256` to both Net-SNMP clients and reports `privacyProtocol` in the JSON. If the client rejects the protocol, check the `-x` options in `snmpget -h` and `snmpbulkwalk -h` on the polling server. Use a Net-SNMP build with AES-256 support. The probe never retries with a weaker algorithm. Without `--ask-v3` or `--priv`, a v3 query uses the privacy protocol in your Net-SNMP profile.
 
-Use a private terminal. Hidden prompts use a temporary mode-0600 Net-SNMP profile. For other credential formats or v3 algorithms, use a protected Net-SNMP authPriv profile and omit the prompt option. Keep credentials out of commands. The automated test exercises all three versions on loopback.
+Use a private terminal. Enter each passphrase exactly as configured, including punctuation and spaces. Do not add shell quoting. Each must be a single line of at least eight UTF-8 bytes without NUL. The probe derives SNMPv3 master keys and writes them to a temporary mode-0600 Net-SNMP profile. The keys are sensitive. The profile is removed on normal exit. For other credential formats or v3 algorithms, use a protected Net-SNMP authPriv profile and omit the prompt option. Keep credentials out of commands. The automated test exercises all three versions on loopback.
 
 ### Move from v1 to v3
 
