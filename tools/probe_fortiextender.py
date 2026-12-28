@@ -46,6 +46,7 @@ for suffix, arc in DATA.items():
     VENDOR["fextInfoModemDataUsage" + suffix] = (USAGE + "." + str(arc),
                                                 "Integer32" if arc in (3, 6, 8) else "DisplayString")
 STANDARD = {
+    "ifDescr": "1.3.6.1.2.1.2.2.1.2",
     "ifName": "1.3.6.1.2.1.31.1.1.1.1",
     "ifAdminStatus": "1.3.6.1.2.1.2.2.1.7",
     "ifOperStatus": "1.3.6.1.2.1.2.2.1.8",
@@ -61,10 +62,12 @@ STANDARD = {
     "ifOutDiscards": "1.3.6.1.2.1.2.2.1.19",
 }
 GROUPS = {
-    "state": ["ifName", "ifAdminStatus", "ifOperStatus"],
-    "traffic": ["ifName", "ifHCInOctets", "ifHCOutOctets", "ifHighSpeed"],
-    "traffic32": ["ifName", "ifInOctets", "ifOutOctets", "ifSpeed"],
-    "quality": ["ifName", "ifInErrors", "ifOutErrors", "ifInDiscards", "ifOutDiscards"],
+    "labels": ["ifName", "ifDescr"],
+    "state": ["ifAdminStatus", "ifOperStatus"],
+    "traffic": ["ifHCInOctets", "ifHCOutOctets"],
+    "speed": ["ifHighSpeed", "ifSpeed"],
+    "traffic32": ["ifInOctets", "ifOutOctets"],
+    "quality": ["ifInErrors", "ifOutErrors", "ifInDiscards", "ifOutDiscards"],
     "modem": ["fextInfoModemStatus" + k for k in ("Modem", "ConnectStatus")],
     "radio": ["fextInfoModemStatus" + k for k in ("RSSI", "RSRP", "RSRQ", "SINR")],
     "modemDetails": ["fextInfoModemStatus" + k for k in RADIO
@@ -268,7 +271,7 @@ def inventory(a):
     data, columns = {}, {}
     formats = {}
     for group, names in GROUPS.items():
-        if group == ("traffic" if legacy else "traffic32"):
+        if legacy and group == "traffic":
             continue
         for name in names:
             if name in data:
@@ -300,15 +303,39 @@ def inventory(a):
             if group == "radio" or name.endswith(("Temperature", "Percentage", "SignalStrength")):
                 formats[name] = sorted({measurement_format(v) for v in found.values()})
         ids = [set(data[n]) for n in names]
-        common = set.intersection(*ids)
+        common = (set.union(*ids) if group in ("speed", "labels") else set.intersection(*ids))
         report["groups"][group] = {"complete": len(common), "partial": len(set.union(*ids) - common),
                                     "columns": {n: columns[n] for n in names}}
     report["measurementFormats"] = formats
-    report["basicReadable"] = bool(uptime and report["groups"]["state"]["complete"])
+    coverage = interface_coverage(data)
+    report["interfaces"] = coverage
+    report["basicReadable"] = bool(uptime and coverage["state"])
     report["coreCandidate"] = bool(not legacy and report["basicReadable"]
-        and all(report["groups"][g]["complete"] for g in ("traffic", "quality"))
-        and all(columns[n][2] == ["Counter64"] for n in ("ifHCInOctets", "ifHCOutOctets")))
+                                   and coverage["stateAndQuality"])
+    report["trafficCandidate"] = bool(not legacy and coverage["traffic"])
     return report
+
+
+def interface_coverage(data):
+    """Match columns by suffix. Never mix octet counters of different widths."""
+    def indices(name, kind=None):
+        return {index for index, raw in data.get(name, {}).items()
+                if re.fullmatch(r"[1-9]\d*", index) and plain(raw).strip()
+                and (kind is None or wire_type(raw) == kind)}
+
+    state = indices("ifAdminStatus") & indices("ifOperStatus")
+    quality = set.intersection(*(indices(n) for n in GROUPS["quality"]))
+    hc = set.intersection(*(indices(n, "Counter64") for n in GROUPS["traffic"]))
+    low = set.intersection(*(indices(n, "Counter32") for n in GROUPS["traffic32"])) - hc
+    names, descr = indices("ifName"), indices("ifDescr")
+    return {
+        "state": len(state), "quality": len(quality), "stateAndQuality": len(state & quality),
+        "stateLabels": {"ifName": len(state & names), "ifDescr": len((state - names) & descr),
+                        "ifIndex": len(state - names - descr)},
+        "traffic": len(hc | low), "counter64": len(hc), "counter32": len(low),
+        "stateWithoutTraffic": len(state - hc - low),
+        "trafficWithoutSpeed": len((hc | low) - indices("ifSpeed") - indices("ifHighSpeed")),
+    }
 
 
 def probe(a):

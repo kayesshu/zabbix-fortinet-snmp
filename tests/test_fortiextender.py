@@ -30,23 +30,45 @@ def fixture(elapsed, sparse=False, fault=False, core=False):
     # Deliberately use a synthetic suffix. The reference does not define the 101G.
     rows[oid(ext.ID)] = v.ObjectIdentifier(oid(ext.FEX + ".200.9999"))
     rows[oid("1.3.6.1.2.1.1.5.0")] = v.OctetString("PRIVATE_HOST")
+    if sparse:
+        # Legacy IF-MIB. The 32-bit counters and labels are synthetic possibilities.
+        rows = {k: val for k, val in rows.items() if k[:7] == oid("1.3.6.1.2.1.1")}
+        rows[oid(ext.ID)] = v.ObjectIdentifier(oid(ext.FEX + ".200.1013"))
+        for index in range(1, 10):
+            def put(name, value):
+                rows[oid(ext.STANDARD[name] + "." + str(index))] = value
+            if index < 9:
+                put("ifDescr", v.OctetString("PRIVATE_PORT" + str(index)))
+            for key in ext.GROUPS["state"]:
+                put(key, v.Integer(1))
+            for key in ext.GROUPS["quality"]:
+                put(key, v.Counter32(0))
+            if not core:
+                put("ifInOctets", v.Counter32(int(elapsed * 125000) % (2**32)))
+                put("ifOutOctets", v.Counter32(int(elapsed * 250000) % (2**32)))
+                if index != 9:
+                    put("ifSpeed", v.Gauge32(1000000000))
     if core:
         return rows
     values = {"fextInfoModel": "FortiExtender", "fextInfoImage": "FXE11G-v7.6.5-build520",
               "fextInfoCPUUsage": 11, "fextInfoMemUsage": 39, "fextInfoUptime": "2 days"}
     for name, (root, kind) in ext.SCALARS.items():
+        if sparse and name == "fnSysSerial":
+            continue
         constructor = v.Integer if kind == "Integer32" else v.OctetString
         rows[oid(root + ".0")] = constructor(values.get(name, "PRIVATE_VALUE"))
-    for idx in ("3", "7"):
+    for idx in (("3",) if sparse else ("3", "7")):
         stats = {"RSSI": "-71 dBm", "RSRP": "-97", "RSRQ": "-12.3 dB", "SINR": "n/a" if idx == "7" else "16.2 dB",
                  "Temperature": "35 C", "ConnectStatus": "connected", "ReconnectCount": 4}
+        if sparse:
+            stats.update(Temperature="35", RSSI="-73", SINR="15", RSRQ="-12", SignalStrength="75")
         for name, arc in ext.RADIO.items():
             raw = stats.get(name, "PRIVATE_LABEL")
             rows[oid(ext.MODEM + "." + str(arc) + "." + idx)] = (
                 v.Integer(raw) if isinstance(raw, int) else v.OctetString(raw))
     for name, arc in ext.DATA.items():
         rows[oid(ext.USAGE + "." + str(arc) + ".9")] = (
-            v.Integer(42) if arc in (3, 6, 8) else v.OctetString("PRIVATE_USAGE"))
+            v.Integer(42) if arc in (3, 6, 8) else v.OctetString("12.5%" if arc == 7 else "PRIVATE_USAGE"))
     return rows
 
 
@@ -75,6 +97,14 @@ class ExtenderTests(unittest.TestCase):
         self.assertEqual(set(roots[1:]), {ext.MODEM + "." + str(n) for n in (2, 32, 22, 29, 30, 28, 33, 37)})
         self.assertEqual(len(T["dashboards"][0]["pages"]), 4)
 
+    def test_traffic_pairs(self):
+        data = {"ifHCInOctets": {"1": "Counter64: 0", "2": "Counter64: 4"},
+                "ifHCOutOctets": {"1": "Counter64: 1"},
+                "ifInOctets": {"1": "Counter32: 1", "3": "Counter32: 6"},
+                "ifOutOctets": {"1": "Counter32: 3", "2": "Counter32: 2", "3": "Counter32: 6"}}
+        summary = ext.interface_coverage(data)
+        self.assertEqual([summary[k] for k in ("traffic", "counter64", "counter32")], [2, 1, 1])
+
     def test_wrong_device(self):
         args = SimpleNamespace(version="2c", audit=None, repetitions=5)
         with patch.object(ext, "read", side_effect=[("ok", {ext.U: "10"}), ("ok", {ext.ID: "OID: .1.3.6.1.4.1.12356.101.1.942"})]) as call:
@@ -98,12 +128,17 @@ class ExtenderTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("snmpget") and shutil.which("snmpbulkwalk"), "Install Net-SNMP")
     def test_loopback(self):
+        for args, count, radio in (([], 5, 2), (["--sparse"], 9, 1), (["--sparse", "--core"], 9, 0)):
+            with self.subTest(args=args):
+                self.run_loopback(args, count, radio)
+
+    def run_loopback(self, args, count, radio):
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.bind(("127.0.0.1", 0))
             port = str(sock.getsockname()[1])
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "snmp.conf").write_text("defCommunity fixture\n")
-            proc = subprocess.Popen([sys.executable, __file__, "--port", port])
+            proc = subprocess.Popen([sys.executable, __file__, "--port", port, *args])
             try:
                 time.sleep(0.9)
                 result = subprocess.run([sys.executable, str(ROOT / "tools/probe_fortiextender.py"),
@@ -114,12 +149,24 @@ class ExtenderTests(unittest.TestCase):
                 proc.wait(timeout=5)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         out = json.loads(result.stdout)
-        self.assertTrue(out["model101G"] and out["coreCandidate"])
+        self.assertTrue(out["coreCandidate"])
+        summary = out["interfaces"]
+        self.assertEqual(summary["stateAndQuality"], count)
+        self.assertEqual(summary["counter64"], 0 if args else count)
+        self.assertEqual(summary["counter32"], count if radio == 1 else 0)
+        self.assertEqual(summary["stateWithoutTraffic"], 0 if radio else count)
+        self.assertEqual(out["trafficCandidate"], bool(radio))
+        self.assertNotIn("PRIVATE_", result.stdout)
+        if args:
+            self.assertEqual(summary["stateLabels"], {"ifName": 0, "ifDescr": 8, "ifIndex": 1})
+        if not radio:
+            return
+        self.assertTrue(out["model101G"])
         self.assertEqual(out["firmwareVersion"], "7.6.5")
         self.assertEqual(out["firmwareBuild"], "520")
-        self.assertEqual(out["groups"]["radio"]["complete"], 2)
+        self.assertEqual(out["groups"]["radio"]["complete"], radio)
         self.assertEqual(out["groups"]["usage"]["complete"], 1)
-        self.assertEqual(out["measurementFormats"]["fextInfoModemStatusSINR"], ["db", "missing"])
+        self.assertEqual(out["measurementFormats"]["fextInfoModemStatusSINR"], ["db", "missing"] if not args else ["numeric"])
         for secret in ("127.0.0.1", "PRIVATE_", "fixture", "port100", "-71 dBm"):
             self.assertNotIn(secret, result.stdout + result.stderr)
 
