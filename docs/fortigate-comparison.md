@@ -1,6 +1,6 @@
 # FortiGate coverage and migration from mbdraks
 
-[0.2.0 pilot guide](fortigate.md) · [OID comparison, CSV](fortigate-oid-comparison.csv) · [Template](../templates/fortigate.yaml)
+[Stable deployment guide](fortigate.md) · [OID comparison, CSV](fortigate-oid-comparison.csv) · [Template](../templates/fortigate.yaml)
 
 Use the [mbdraks 2.1.0 template](https://github.com/mbdraks/fortinet-zabbix/blob/fa10c7d368bf1ad32f251854328b5f43d6ba0e99/Template%20Net%20Fortinet%20FortiGate%20SNMP.yaml) as a checklist for existing monitoring. This project implements the standalone profile independently for Zabbix 7.4. The upstream YAML and vendor MIBs are excluded from this repository.
 
@@ -31,7 +31,7 @@ The target FORTIGATE MIB records these additions. Revision dates describe the MI
 
 The [upstream repository](https://github.com/mbdraks/fortinet-zabbix/tree/fa10c7d368bf1ad32f251854328b5f43d6ba0e99) supplies the baseline YAML, CORE revision 2020-01-30 and FORTIGATE revision 2019-10-28. Target revisions are CORE 2025-03-17 and FORTIGATE 2026-08-04.
 
-The CSV has 199 distinct numeric base OIDs across the two templates. It groups scalar instances and table indexes under their object, counts discovery and preprocessing references and excludes walk roots, traps and non-SNMP items. A shared OID can have different units, preprocessing, alarms and history. Standard objects have blank Fortinet MIB fields.
+The CSV captures the 0.2.0 OID comparison. Versions 0.3.0 and 1.0.0 reuse the same SNMP sources. The CSV has 199 distinct numeric base OIDs across the two templates. It groups scalar instances and table indexes under their object, counts discovery and preprocessing references and excludes walk roots, traps and non-SNMP items. A shared OID can have different units, preprocessing, alarms and history. Standard objects have blank Fortinet MIB fields.
 
 | Measure | Count |
 |---|---:|

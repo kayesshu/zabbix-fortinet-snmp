@@ -1,10 +1,14 @@
 # FortiGate standalone by SNMP for Zabbix 7.4
 
-**0.3.0 · Pilot** · [Coverage and migration from mbdraks](fortigate-comparison.md) · [Download template](https://raw.githubusercontent.com/kayesshu/zabbix-fortinet-snmp/main/templates/fortigate.yaml) · [Capability probe](../tools/probe_fortigate.py) · [Read-only verification SQL](../tools/verify-fortigate.sql)
+**1.0.0 · Stable** · [Release notes](releases/fortigate-1.0.0.md) · [Coverage and migration from mbdraks](fortigate-comparison.md) · [Download template](https://raw.githubusercontent.com/kayesshu/zabbix-fortinet-snmp/main/templates/fortigate.yaml) · [Capability probe](../tools/probe_fortigate.py) · [Read-only verification SQL](../tools/verify-fortigate.sql)
 
-One independent template for a directly polled standalone FortiGate with native SNMPv2c or SNMPv3. The pilot targets the FG-90G on FortiOS 7.6.9 with SD-WAN enabled and multi-VDOM mode disabled. The template requires Counter64 support. SNMPv1 is available only in the diagnostic probe. No external scripts or local MIB files are needed for Zabbix polling.
+One independent template for a directly polled standalone FortiGate with native SNMPv2c or SNMPv3. The verified deployment uses the FG-90G on FortiOS 7.6.9 with SD-WAN enabled and multi-VDOM mode disabled. The template requires Counter64 support. SNMPv1 is available only in the diagnostic probe. No external scripts or local MIB files are needed for Zabbix polling.
 
-## Pilot installation
+## Upgrade from 0.3.0
+
+The vendor version and description are the only YAML changes. The same template UUID, item keys and discovery rules keep the current host links and polling configuration. To display the release version, back up your template, import the 1.0.0 YAML with **Update existing** enabled and **Delete missing** off, and review the diff. No relinking is needed.
+
+## Installation
 
 1. Confirm `coreCandidate` and inspect the probe groups below. Prefer SNMPv3 authPriv for production. A restricted management path with v2c can validate the pilot. Use the same version, view, port and polling source that passed the probe.
 2. In **Data collection → Templates → Import**, select `fortigate.yaml`. Check the preview for one entry named **FortiGate standalone by SNMP** and leave **Delete missing** off. The built-in **FortiGate by SNMP** must remain separate. On a first import, stop if the preview updates an unrelated template.
@@ -14,7 +18,7 @@ One independent template for a directly polled standalone FortiGate with native 
 
 ## Automatic host inventory
 
-Version 0.3.0 uses the existing hourly identity checks to populate seven host inventory fields. It adds four dependent items without adding scheduled SNMP checks. The host's inventory mode controls whether Zabbix writes the fields. Inventory Name is separate from the Zabbix host name and visible name.
+Since 0.3.0 the template uses the existing hourly identity checks to populate seven host inventory fields. It adds four dependent items without adding scheduled SNMP checks. The host's inventory mode controls whether Zabbix writes the fields. Inventory Name is separate from the Zabbix host name and visible name.
 
 | Zabbix field | Item | Source |
 |---|---|---|
@@ -60,7 +64,7 @@ The template uses 17 scheduled SNMP items (four GETs and 13 walks) and 22 depend
 
 The SD-WAN discovery requires the check name, interface, member sequence and state. Optional performance readings can be missing without removing the state. Loss outside 0–100% and malformed measurements are discarded. The latency and jitter displays assume milliseconds for plain decimal strings. Verify these against FortiOS. Available and used kbps are multiplied by 1000 for bps. Health-check packets are cumulative totals. Voice discovery requires a numeric MOS from 1 to 5. An alive path can still fail an SLA target.
 
-The device supplies sensor readings and contract expiry as strings. This pilot uses the hardware alarm flag. It makes no temperature unit guesses and does not generate license countdown alarms. A disk capacity of zero yields no disk items. An empty IPsec table yields no tunnel items. Compare the active-SA count and device inventory independently if tunnels are expected.
+The device supplies sensor readings and contract expiry as strings. The template uses the hardware alarm flag. It makes no temperature unit guesses and does not generate license countdown alarms. A disk capacity of zero yields no disk items. An empty IPsec table yields no tunnel items. Compare the active-SA count and device inventory independently if tunnels are expected.
 
 If a partial interface walk times out, check `fgt.attributes.walk` first. In a stress test, two accelerated hosts polling one simulator caused timeouts. Some optional alias and description items stayed unsupported after recovery because the simulator supplied no values for those indexes. Verify the raw walk and the individual fields before treating a missing alias as a device outage. These items do not feed automatic host inventory.
 
@@ -81,9 +85,11 @@ Check for 17 direct items, 22 rules, zero unsupported checks, current samples an
 
 ## Validation scope
 
-The 0.3.0 inventory update was imported and reimported in a Zabbix 7.4.14 PostgreSQL lab. Synthetic SNMPv2c polling populated all seven fields in automatic mode, preserved an unrelated asset tag and left a manual host's inventory unchanged. Existing serial and SD-WAN loss item IDs survived the update. Verify the new inventory mappings on a physical SNMPv3 host after import.
+The operator confirmed the monitoring, automatic inventory, dashboard and trigger checks on a standalone FG-90G with FortiOS 7.6.9, Zabbix 7.4.14 and SNMPv3 authPriv. The monitoring checks showed zero unsupported items. Coverage depends on the SNMP view and enabled services. A passing field check does not guarantee every optional table or every failure path on other devices.
 
-A clean Zabbix 7.4.14 PostgreSQL lab imported and reimported the template alongside the built-in FortiGate template and the separate FortiSwitch release. Accelerated five-second polling against two synthetic v2c agents exercised Counter64 rates, available bandwidth, optional inventory, composite tunnel indexes, a malformed latency value, a dead path and recovery, and a distinct unavailable path. Both profiles had zero unsupported items at the 0.2.0 check with 705 and 106 discovered items. The lab also verified NP7Lite packet rates, IPS severity rates, measured and used bandwidth, and MOS filtering. This was an accelerated functional check. Actual traffic and response times depend on the target. The probe tests include SNMPv3 authPriv with SHA-256 and both AES-128 and AES-256 on loopback. Full template polling via v3, dashboard rendering, long-term behavior and deployment on physical hardware still need validation. The field probe alone cannot establish those results.
+The 0.3.0 inventory update was imported and reimported in a Zabbix 7.4.14 PostgreSQL lab. Synthetic SNMPv2c polling populated all seven fields in automatic mode, preserved an unrelated asset tag and left a manual host's inventory unchanged. Existing serial and SD-WAN loss item IDs survived the update.
+
+A clean Zabbix 7.4.14 PostgreSQL lab imported and reimported the template alongside the built-in FortiGate template and the separate FortiSwitch release. Accelerated five-second polling against two synthetic v2c agents exercised Counter64 rates, available bandwidth, optional inventory, composite tunnel indexes, a malformed latency value, a dead path and recovery, and a distinct unavailable path. Both profiles had zero unsupported items at the 0.2.0 check with 705 and 106 discovered items. The lab also verified NP7Lite packet rates, IPS severity rates, measured and used bandwidth, and MOS filtering. This was an accelerated functional check. Actual traffic and response times depend on the target. The probe tests include SNMPv3 authPriv with SHA-256 and both AES-128 and AES-256 on loopback.
 
 ## Choose the protocol
 

@@ -7,7 +7,7 @@ zabbix_export:
   - uuid: 9005b8068e4946ca86ea2923e02baee6
     template: FortiGate standalone by SNMP
     name: FortiGate standalone by SNMP
-    description: Standalone FortiGate with native SNMPv2c or v3 and Counter64. Pilot for FortiOS 7.6.9. Verify multi-VDOM and HA requirements separately.
+    description: Standalone FortiGate with native SNMPv2c or v3 and Counter64. Verified on FG-90G with FortiOS 7.6.9. Verify multi-VDOM and HA requirements separately.
       SD-WAN rows represent check and member pairs. Link warnings are opt-in. Sensor readings and contract expiry remain text.
       Automatic host inventory uses Type, Name, OS, OS (Full details), Serial number A, Model and Vendor. Review existing field owners before linking.
     groups:
@@ -1981,7 +1981,7 @@ zabbix_export:
       value: Fortinet
     vendor:
       name: Community
-      version: 7.4-0.3.0
+      version: 7.4-1.0.0
     macros:
     - macro: '{$FGT.IF.MATCHES}'
       value: ^.+$
