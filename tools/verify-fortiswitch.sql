@@ -76,3 +76,27 @@ SELECT h.host,i.key_,i.flags
 FROM hosts h JOIN items i ON i.hostid=h.hostid JOIN item_rtdata r ON r.itemid=i.itemid
 WHERE h.status=0 AND i.status=0 AND i.key_ LIKE 'fsw.%' AND i.flags IN (0,1,4) AND r.state=1
 ORDER BY h.host,i.key_;
+
+-- Host inventory checks. No serial numbers or other inventory values are printed.
+-- Flags show nonempty fields. In manual mode these can be operator-entered values.
+SELECT h.host,
+       CASE COALESCE(inv.inventory_mode,-1)
+         WHEN 1 THEN 'automatic' WHEN 0 THEN 'manual' ELSE 'disabled'
+       END AS inventory_mode,
+       (SELECT COUNT(DISTINCT i.inventory_link) FROM items i
+        WHERE i.hostid=h.hostid AND i.status=0 AND i.flags=0
+          AND i.key_ LIKE 'fsw.%' AND i.inventory_link>0) AS linked_fields,
+       CASE WHEN inv.type<>'' THEN 1 ELSE 0 END AS has_type,
+       CASE WHEN inv.name<>'' THEN 1 ELSE 0 END AS has_name,
+       CASE WHEN inv.os<>'' THEN 1 ELSE 0 END AS has_os,
+       CASE WHEN inv.os_full<>'' THEN 1 ELSE 0 END AS has_os_full,
+       CASE WHEN inv.serialno_a<>'' THEN 1 ELSE 0 END AS has_serial_a,
+       CASE WHEN inv.model<>'' THEN 1 ELSE 0 END AS has_model,
+       CASE WHEN inv.vendor<>'' THEN 1 ELSE 0 END AS has_vendor
+FROM hosts h
+LEFT JOIN host_inventory inv ON inv.hostid=h.hostid
+WHERE h.status=0 AND EXISTS (
+    SELECT 1 FROM items marker WHERE marker.hostid=h.hostid
+      AND marker.key_='fsw.uptime' AND marker.status=0 AND marker.flags=0
+)
+ORDER BY h.host;

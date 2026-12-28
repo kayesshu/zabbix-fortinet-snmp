@@ -1,12 +1,11 @@
-name: Check FortiGate template and probe
+name: Check FortiSwitch and FortiGate templates and probes
 on:
   push:
     branches: [fortigate-probe, main]
     paths:
-      - 'tools/probe_fortigate.py'
-      - 'tests/test_fortigate.py'
-      - 'tests/test_fortigate_template.py'
-      - 'templates/fortigate.yaml'
+      - 'tools/**'
+      - 'tests/**'
+      - 'templates/**'
       - 'docs/fortigate-oid-comparison.csv'
       - '.github/workflows/fortigate-probe.yml'
 permissions:

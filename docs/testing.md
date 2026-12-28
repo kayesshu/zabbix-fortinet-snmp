@@ -1,5 +1,18 @@
 # Testing the FortiSwitch template
 
+## Inventory upgrade in 1.1.0
+
+Zabbix 7.4.14 imported both the FortiSwitch 1.1.0 and FortiGate 0.3.0 YAML files twice on a clean PostgreSQL lab database and again on an existing installation. Four simulated switches upgraded in place from 1.0.0. Each retained its uptime item ID, 11 discovery rules and existing discovery counts. Each had 15 scheduled SNMP items and zero unsupported items at the check. The accelerated loopback test used SNMPv2c.
+
+| Synthetic profile | Serial sources offered | Inventory result |
+|---|---|---|
+| 110G-FPOE | Both | Seven fields, switch-specific serial selected |
+| 124F | CORE only | Seven fields, fallback selected |
+| 124F-POE | Switch only | Seven fields, switch-specific serial selected |
+| Unknown switch without sysName | Neither | Type, Vendor and both OS fields populated. Model, Name and serial stayed empty |
+
+The new inventory links still require validation on physical switches. The earlier acceptance below covers the monitoring logic in its stated version.
+
 ## Field acceptance for 1.0.0
 
 The operator approved the single template on three directly polled switches with SNMPv2c and Zabbix 7.4.14. The deployment covered the 110G PoE, 124F and 124F PoE models. The operator reported no template errors in the Zabbix UI or server log. This is a field report for these devices. Validate other firmware, models and SNMP views separately.

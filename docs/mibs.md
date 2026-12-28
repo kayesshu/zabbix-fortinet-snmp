@@ -11,9 +11,20 @@ The reference used here is the Fortinet module [mirrored by LibreNMS](https://gi
 | sysUpTime | `1.3.6.1.2.1.1.3.0` | 1m | TimeTicks × 0.01 → seconds |
 | sysObjectID | `1.3.6.1.2.1.1.2.0` | 1h | Model identifier |
 | fsSysVersion | `1.3.6.1.4.1.12356.106.4.1.1.0` | 1h | Firmware string |
+| sysName | `1.3.6.1.2.1.1.5.0` | 1h | Inventory Name |
+| fsSysSerial | `1.3.6.1.4.1.12356.106.1.1.1.0` | 1h | Preferred inventory serial |
+| fnSysSerial | `1.3.6.1.4.1.12356.100.1.1.1.0` | 1h | CORE-MIB serial fallback |
 | fsSysCpuUsage | `1.3.6.1.4.1.12356.106.4.1.2.0` | 1m | Percent |
 | fsSysMemUsage | `1.3.6.1.4.1.12356.106.4.1.3.0` | 1m | Used KB |
 | fsSysMemCapacity | `1.3.6.1.4.1.12356.106.4.1.4.0` | 1m | Physical KB |
+
+The inventory walk also includes sysObjectID so that the walk can succeed when the serial and name columns are absent. Only instance zero supplies inventory values. The observed model root is `1.3.6.1.4.1.12356.106.1`. The reference MIB declares fsModel under `1.3.6.1.4.1.12356.106.5`. The mappings accept either root.
+
+| Suffix | Symbol | Model |
+|---|---|---|
+| 1102 | sm10gf | FortiSwitch 110G-FPOE |
+| 12410 | s124fn | FortiSwitch 124F |
+| 12411 | s124fp | FortiSwitch 124F-POE |
 
 Memory uses one walk of the two scalar roots, matching instance 0. The percentage is computed only from a shared sample with positive capacity. This avoids a startup race between two items. SNMP views that allow GET but restrict walks may require adjustment.
 

@@ -16,6 +16,11 @@ import warnings
 
 U = "1.3.6.1.2.1.1.3.0"
 ID = "1.3.6.1.2.1.1.2.0"
+INVENTORY = {
+    "sysName": "1.3.6.1.2.1.1.5",
+    "fsSysSerial": "1.3.6.1.4.1.12356.106.1.1.1",
+    "fnSysSerial": "1.3.6.1.4.1.12356.100.1.1.1",
+}
 TABLES = {
     "mem": ["1.3.6.1.4.1.12356.106.4.1.3", "1.3.6.1.4.1.12356.106.4.1.4"],
     "state": ["1.3.6.1.2.1.31.1.1.1.1", "1.3.6.1.2.1.2.2.1.7", "1.3.6.1.2.1.2.2.1.8"],
@@ -131,9 +136,9 @@ def read(a, oids, bulk=False):
 
 # FortiSwitchOS model IDs. Leave unknown models eligible for capability checks.
 MODELS = {
-    "1.3.6.1.4.1.12356.106.1.1102": "FS-110G-FPOE",
-    "1.3.6.1.4.1.12356.106.1.12410": "FS-124F",
-    "1.3.6.1.4.1.12356.106.1.12411": "FS-124F-POE",
+    f"1.3.6.1.4.1.12356.106.{branch}.{suffix}": name
+    for branch in (1, 5)
+    for suffix, name in ((1102, "FS-110G-FPOE"), (12410, "FS-124F"), (12411, "FS-124F-POE"))
 }
 
 
@@ -175,6 +180,14 @@ def probe(a):
             model_oid = result[oid].split(":")[-1].strip().lstrip(".")
             if model_oid in MODELS:
                 report["modelName"] = MODELS[model_oid]
+    # Report only readability. Never print system names or serial numbers.
+    report["inventory"] = {}
+    if report.get("switchBranch"):
+        for symbol, root in INVENTORY.items():
+            status, values = read(a, [root], True)
+            if status == "ok" and root + ".0" not in values:
+                status = "noScalar"
+            report["inventory"][symbol] = status
     cache = {}
     ready = all(
         report.get(k) == "ok" for k in ("uptime", "model", "cpu", "firmware")

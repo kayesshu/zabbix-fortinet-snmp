@@ -9,6 +9,7 @@ zabbix_export:
     name: FortiSwitch by SNMP
     description: Direct FortiSwitch SNMP monitoring. System, interfaces, PoE, sensors, hardware, spanning tree and VLANs are integrated. Optional inventory
       minimums default to 0. Set them to known stable row counts after deployment.
+      Automatic host inventory uses Type, Name, OS, OS (Full details), Serial number A, Model and Vendor. Review existing field owners before linking.
     groups:
     - name: Templates/Network devices/Fortinet SNMP
     items:
@@ -58,6 +59,172 @@ zabbix_export:
       - tag: component
         value: system
       trends: '0'
+      inventory_link: OS_FULL
+      preprocessing:
+      - type: MATCHES_REGEX
+        parameters:
+        - '\S'
+        error_handler: DISCARD_VALUE
+    - uuid: d99b86a4b0514527b1bb79ccb6bae150
+      name: System name and serial number raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.2.1.1.5,1.3.6.1.4.1.12356.106.1.1.1,1.3.6.1.4.1.12356.100.1.1.1]
+      key: fsw.inventory.walk
+      delay: 1h
+      history: '0'
+      value_type: TEXT
+      trends: '0'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: bee93f072cc64eb89a46674ea2d7232f
+      name: 'Host inventory • System name'
+      key: fsw.name
+      type: DEPENDENT
+      master_item:
+        key: fsw.inventory.walk
+      history: 14d
+      value_type: CHAR
+      trends: '0'
+      inventory_link: NAME
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.1.5.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - '\S'
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: inventory
+    - uuid: 383f5b4277be44e09f4ca534d50dbc7c
+      name: 'Host inventory • Serial number'
+      key: fsw.serial
+      type: DEPENDENT
+      master_item:
+        key: fsw.inventory.walk
+      history: 14d
+      value_type: CHAR
+      trends: '0'
+      inventory_link: SERIALNO_A
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#FS}'
+        - 1.3.6.1.4.1.12356.106.1.1.1
+        - '0'
+        - '{#CORE}'
+        - 1.3.6.1.4.1.12356.100.1.1.1
+        - '0'
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var rows = JSON.parse(value);
+          for (var i = 0; i < rows.length; i++) {
+              if (String(rows[i]['{#SNMPINDEX}']) !== '0') continue;
+              var values = [rows[i]['{#FS}'], rows[i]['{#CORE}']];
+              for (var j = 0; j < values.length; j++) {
+                  var serial = String(values[j] || '').trim();
+                  if (serial && !/^(?:unknown|none|n\/a|0+|no such .*)$/i.test(serial)) return serial;
+              }
+          }
+          return null;
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: inventory
+    - uuid: e7cf66dccc7541d4b70e9ac3485e3e45
+      name: 'Host inventory • Vendor'
+      key: fsw.inventory.vendor
+      type: DEPENDENT
+      master_item:
+        key: fsw.objectid
+      history: 14d
+      value_type: CHAR
+      trends: '0'
+      inventory_link: VENDOR
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - '^(?:\.?1\.3\.6\.1\.4\.1\.12356\.106\.(?:1|5)\.[0-9]+|(?:FORTINET-FORTISWITCH-MIB::)?(?:sm10gf|s124fn|s124fp))$'
+        - 'Fortinet'
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: inventory
+    - uuid: 6f8964ae3fd94fd4be3d23713d6cb741
+      name: 'Host inventory • Device type'
+      key: fsw.inventory.type
+      type: DEPENDENT
+      master_item:
+        key: fsw.objectid
+      history: 14d
+      value_type: CHAR
+      trends: '0'
+      inventory_link: TYPE
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - '^(?:\.?1\.3\.6\.1\.4\.1\.12356\.106\.(?:1|5)\.[0-9]+|(?:FORTINET-FORTISWITCH-MIB::)?(?:sm10gf|s124fn|s124fp))$'
+        - 'Switch'
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: inventory
+    - uuid: 360b381f708242c0b700c9f299d6079d
+      name: 'Host inventory • Operating system'
+      key: fsw.inventory.os
+      type: DEPENDENT
+      master_item:
+        key: fsw.version
+      history: 14d
+      value_type: CHAR
+      trends: '0'
+      inventory_link: OS
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - '(?i)(?:^|[^0-9.])v?([0-9]+\.[0-9]+\.[0-9]+)(?:[^0-9.]|$)'
+        - 'FortiSwitchOS \1'
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: inventory
+    - uuid: 9255cb43a1b64b6c895621213c143263
+      name: 'Host inventory • Model'
+      key: fsw.inventory.model
+      type: DEPENDENT
+      master_item:
+        key: fsw.objectid
+      history: 14d
+      value_type: CHAR
+      trends: '0'
+      inventory_link: MODEL
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var id = String(value).trim();
+          var numeric = id.match(/^\.?1\.3\.6\.1\.4\.1\.12356\.106\.(?:1|5)\.(\d+)$/);
+          var symbol = id.match(/^(?:FORTINET-FORTISWITCH-MIB::)?(sm10gf|s124fn|s124fp)$/);
+          var model = numeric ? numeric[1] : (symbol ? symbol[1] : '');
+          switch (model) {
+              case '1102': case 'sm10gf': return 'FortiSwitch 110G-FPOE';
+              case '12410': case 's124fn': return 'FortiSwitch 124F';
+              case '12411': case 's124fp': return 'FortiSwitch 124F-POE';
+              default: return null;
+          }
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: inventory
     - uuid: 4c5f37366652428d906d2c9579589c42
       name: CPU utilization
       type: SNMP_AGENT
@@ -386,7 +553,7 @@ zabbix_export:
               if (entry['{#MODEL}'] !== undefined) model=String(entry['{#MODEL}']);
               if (entry['{#C0}'] !== undefined) filtered.push(entry);
           }
-          if (/(^|\.)106\.1\.12410$/.test(model)) filtered=[];
+          if (/(?:^|\.)106\.(?:1|5)\.12410$|(?:^|::)s124fn$/.test(model)) filtered=[];
           var input = filtered, rows = [];
           for (var i = 0; i < input.length; i++) {
               var r = input[i], ok = true;
@@ -451,7 +618,7 @@ zabbix_export:
               if (entry['{#MODEL}'] !== undefined) model=String(entry['{#MODEL}']);
               if (entry['{#C0}'] !== undefined) filtered.push(entry);
           }
-          if (/(^|\.)106\.1\.12410$/.test(model)) filtered=[];
+          if (/(?:^|\.)106\.(?:1|5)\.12410$|(?:^|::)s124fn$/.test(model)) filtered=[];
           var input = filtered, rows = [];
           for (var i = 0; i < input.length; i++) {
               var r = input[i], ok = true;
@@ -741,7 +908,7 @@ zabbix_export:
       value: Fortinet
     vendor:
       name: Community
-      version: 7.4-1.0.0
+      version: 7.4-1.1.0
     macros:
     - macro: '{$FSW.IF.MATCHES}'
       value: ^.+$
@@ -1351,7 +1518,7 @@ zabbix_export:
               if (entry['{#MODEL}'] !== undefined) model=String(entry['{#MODEL}']);
               if (entry['{#C0}'] !== undefined) filtered.push(entry);
           }
-          if (/(^|\.)106\.1\.12410$/.test(model)) filtered=[];
+          if (/(?:^|\.)106\.(?:1|5)\.12410$|(?:^|::)s124fn$/.test(model)) filtered=[];
           var input = filtered, rows = [];
           for (var i = 0; i < input.length; i++) {
               var r = input[i], ok = true;
@@ -1426,7 +1593,7 @@ zabbix_export:
               if (entry['{#MODEL}'] !== undefined) model=String(entry['{#MODEL}']);
               if (entry['{#C0}'] !== undefined) filtered.push(entry);
           }
-          if (/(^|\.)106\.1\.12410$/.test(model)) filtered=[];
+          if (/(?:^|\.)106\.(?:1|5)\.12410$|(?:^|::)s124fn$/.test(model)) filtered=[];
           var input = filtered, rows = [];
           for (var i = 0; i < input.length; i++) {
               var r = input[i], ok = true;

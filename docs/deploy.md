@@ -31,11 +31,31 @@ A readable detection table can contain placeholder rows. The probe recognizes FS
 - `verifyDetectionStates` indicates an unexpected detection code or format. Review the agent and MIB before relying on this reading.
 - A readable budget and all ports disabled can coexist. This does not indicate a fault. A sensor type of 1 means Other. Keep its raw value without assuming degrees or RPM.
 
-## Upgrade from 0.2.0
+## Automatic host inventory
 
-Version 1.0.0 promotes the field-tested single template. The only YAML change is the vendor version string, now `7.4-1.0.0`. Zabbix export format stays at `7.4`. Existing 0.2.0 installations can keep polling without any changes.
+FortiSwitch 1.1.0 adds seven inventory links. Firmware and model ID already run hourly. A new hourly walk reads the system name and two possible serial sources. This brings the total to 15 scheduled SNMP items. One walk can require several requests. The six new dependent items generate no SNMP requests.
 
-To display the new version, export your current template as a backup. Under **Data collection → Templates → Import**, select the 1.0.0 YAML and enable **Update existing** for templates. Keep **Delete missing** off. Review the diff for local customizations before applying. Keep the existing host links and macros. Check the version and confirm current readings in **Monitoring → Latest data**.
+### Upgrade from 1.0.0 or 0.2.0
+
+1. Export the current template and check the seven fields on **all linked hosts**. Save values you need to keep. Automatic inventory can replace these fields. Zabbix can reject a second item mapped to an already assigned field. Review existing inventory links on other templates first.
+2. In **Data collection → Templates → Import**, select `fortiswitch.yaml`. Enable **Update existing** and **Create new** for the relevant objects, including items. Leave **Delete missing** off. Review local customizations in the diff and retain the existing host links. Do not unlink and clear.
+3. In **Data collection → Hosts**, open the switch. Under **Inventory**, choose **Automatic** and click **Update**. The host setting applies to all of its mapped items. No server-wide setting or SNMP credential change is required.
+4. After the server picks up the changes, run **Execute now** on **Model object ID** (`fsw.objectid`), **Firmware** (`fsw.version`) and **System name and serial number raw walk** (`fsw.inventory.walk`). Alternatively wait for the next hourly poll.
+5. Check **Inventory → Hosts** and compare the seven fields with the device. The final table in [verify-fortiswitch.sql](../tools/verify-fortiswitch.sql) shows the inventory mode, number of linked fields and presence flags. A populated field may contain an older value. Compare its source in **Monitoring → Latest data**.
+
+| Host inventory field | Item | Value |
+|---|---|---|
+| Name | `fsw.name` | SNMP sysName. This leaves the Zabbix host and visible names unchanged |
+| Serial number A | `fsw.serial` | fsSysSerial, falling back to fnSysSerial |
+| OS | `fsw.inventory.os` | FortiSwitchOS and a parsed three-part version |
+| OS (Full details) | `fsw.version` | Original firmware string, including the build when present |
+| Vendor | `fsw.inventory.vendor` | Fortinet for a recognized switch identifier |
+| Type | `fsw.inventory.type` | Switch for a recognized switch identifier |
+| Model | `fsw.inventory.model` | FortiSwitch 110G-FPOE, 124F or 124F-POE from sysObjectID |
+
+The template does not assign site fields such as contacts, location, notes or asset tags. Missing or unrecognized identity data leaves the corresponding field unchanged. Recheck old values after replacing a switch. **Manual** mode stops automatic updates across the host.
+
+The [probe](../tools/probe.py) reports only the read status of `sysName`, `fsSysSerial` and `fnSysSerial` in its `inventory` section. These optional values do not determine `coreCandidate`. If Name is missing, verify sysName and the read view. If both serial objects are absent, check access and firmware support. Never publish serial values. Unknown models retain the raw `fsw.objectid` for identification.
 
 ## Upgrade from 0.1.0
 
@@ -45,7 +65,7 @@ The retained template is **FortiSwitch by SNMP**. Its UUID and original core key
 2. **If an old add-on is linked**, first check for overlapping `fsw.*` keys. Do not update the linked core on a host that also inherits these keys. Preserve history and test the migration on a separate host. Plain unlink retains local objects that can collide with the new definitions. Unlink and clear can delete history. The automatic import path was tested with unused add-ons only.
 3. **If the old add-ons are unused**, import the new YAML with **Update existing** and **Create new** enabled for the relevant objects. Leave **Delete missing** off. Review the diff before importing. If the core is linked, discovery of the additional tables starts automatically.
 4. To keep only one entry in **Data collection → Templates**, select only the unused old templates named **FortiSwitch PoE ports by SNMP**, **FortiSwitch PoE budget by SNMP**, **FortiSwitch sensors by SNMP**, **FortiSwitch hardware by SNMP**, **FortiSwitch spanning tree by SNMP** and **FortiSwitch VLANs by SNMP**. After checking for custom changes, use **Delete** on those six only. Keep **FortiSwitch by SNMP**.
-5. Link the retained template once if needed. Verify 26 fixed items, 13 fixed triggers and 11 discovery rules at template level.
+5. Link the retained template once if needed. Verify 33 fixed items, 13 fixed triggers and 11 discovery rules at template level.
 
 ## Import and link
 

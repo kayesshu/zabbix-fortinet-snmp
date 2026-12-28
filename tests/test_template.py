@@ -1,5 +1,9 @@
 """Offline checks for the public YAML, optional tables and SNMP fixture."""
 
+import json
+import re
+import shutil
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -8,7 +12,7 @@ from agent import data, oid
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from probe import TABLES
+from probe import INVENTORY, MODELS, TABLES
 
 EXPORT = yaml.safe_load((ROOT / "templates/fortiswitch.yaml").read_text())["zabbix_export"]
 TEMPLATES = EXPORT["templates"]
@@ -52,10 +56,62 @@ class SwitchTests(unittest.TestCase):
                     group = k.split(".")[1]
                     if group not in ("mem", "state", "traffic", "quality"):
                         self.assertEqual(columns.pop(0), "1.3.6.1.2.1.1.2")
+                    if group == "inventory":
+                        self.assertEqual(columns, list(INVENTORY.values()))
+                        self.assertEqual(item["delay"], "1h")
+                        continue
                     groups[group] = columns
                 for s in target.split("[")[1][:-1].split(","):
                     self.assertTrue(s.startswith(("1.3.6.1.2.1.", "1.3.6.1.4.1.12356.106.4.1.")))
         self.assertEqual(groups, TABLES)
+
+    def test_inventory_fields(self):
+        items = {i["key"]: i for i in TEMPLATES[0]["items"]}
+        links = {k: i["inventory_link"] for k, i in items.items() if "inventory_link" in i}
+        self.assertEqual(links, {"fsw.name": "NAME", "fsw.serial": "SERIALNO_A",
+                                 "fsw.version": "OS_FULL", "fsw.inventory.os": "OS",
+                                 "fsw.inventory.vendor": "VENDOR", "fsw.inventory.model": "MODEL",
+                                 "fsw.inventory.type": "TYPE"})
+        self.assertEqual(len(items), 33)
+        self.assertEqual(sum(i["type"] == "SNMP_AGENT" for i in items.values()), 15)
+        self.assertEqual(items["fsw.name"]["preprocessing"][0]["parameters"][0], INVENTORY["sysName"] + ".0")
+        serial = items["fsw.serial"]["preprocessing"][0]["parameters"]
+        self.assertEqual(serial[1:6:3], [INVENTORY["fsSysSerial"], INVENTORY["fnSysSerial"]])
+        for key in links:
+            self.assertTrue(all(step.get("error_handler") == "DISCARD_VALUE"
+                                for step in items[key]["preprocessing"]))
+        os_pattern, output = items["fsw.inventory.os"]["preprocessing"][0]["parameters"]
+        self.assertEqual(re.search(os_pattern, "FortiSwitch-124F v7.4.6,build0001").expand(output),
+                         "FortiSwitchOS 7.4.6")
+        self.assertIsNone(re.search(os_pattern, "unknown"))
+        for key in ("fsw.inventory.type", "fsw.inventory.vendor"):
+            pattern = items[key]["preprocessing"][0]["parameters"][0]
+            self.assertTrue(all(re.match(pattern, oid) for oid in MODELS))
+            self.assertIsNone(re.match(pattern, "1.3.6.1.4.1.12356.101.1.942"))
+
+    @unittest.skipUnless(shutil.which("node"), "JavaScript checks require Node.js")
+    def test_inventory_mapping(self):
+        items = {i["key"]: i for i in TEMPLATES[0]["items"]}
+
+        def run(key, inputs):
+            js = items[key]["preprocessing"][-1]["parameters"][0]
+            code = "const f=function(value){" + js + "};console.log(JSON.stringify(" + json.dumps(inputs) + ".map(f)))"
+            return json.loads(subprocess.check_output(["node", "-e", code], text=True))
+
+        labels = ["FortiSwitch 110G-FPOE", "FortiSwitch 124F", "FortiSwitch 124F-POE"]
+        for branch in ("1", "5"):
+            values = [".1.3.6.1.4.1.12356.106." + branch + "." + suffix
+                      for suffix in ("1102", "12410", "12411")]
+            self.assertEqual(run("fsw.inventory.model", values), labels)
+        symbols = ["sm10gf", "s124fn", "FORTINET-FORTISWITCH-MIB::s124fp"]
+        self.assertEqual(run("fsw.inventory.model", symbols), labels)
+        self.assertEqual(run("fsw.inventory.model", ["1.3.6.1.4.1.12356.106.1.9999",
+                                                      "1.3.6.1.4.1.12356.101.1.1102"]), [None, None])
+        cases = [{"{#FS}": "switch", "{#CORE}": "core"}, {"{#CORE}": "core"},
+                 {"{#FS}": "N/A", "{#CORE}": "core"}, {"{#KEEP}": "oid"}, {"{#FS}": "  "}]
+        rows = [json.dumps([{"{#SNMPINDEX}": "0", **case}]) for case in cases]
+        rows.append(json.dumps([{"{#SNMPINDEX}": "1", "{#FS}": "wrong instance"}]))
+        self.assertEqual(run("fsw.serial", rows), ["switch", "core", "core", None, None, None])
 
     def test_sparse_instances(self):
         rows = data(500, sparse=True)
