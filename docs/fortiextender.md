@@ -1,4 +1,4 @@
-# FortiExtender by SNMP · 0.3.0 pilot
+# FortiExtender by SNMP · 1.0.0
 
 This single template targets a directly polled FortiExtender 101G on Zabbix 7.4. Test the device first. Firmware and the allowed SNMP view determine whether the vendor tables work. The public [FORTINET-FORTIEXTENDER-MIB](https://github.com/librenms/librenms/blob/090611f6c1add1d14bef94d7ad1eeac9e6ee9288/mibs/fortinet/FORTINET-FORTIEXTENDER-MIB) is dated April 2020 and has no explicit 101G model entry.
 
@@ -35,14 +35,18 @@ The [probe](../tools/probe_fortiextender.py) also runs as a standalone file. Omi
 python3 tools/probe_fortiextender.py --mib-only --mibs FORTINET-CORE-MIB.mib FORTINET-FORTIEXTENDER-MIB.mib
 ```
 
-## 2. Pilot one host
+## 2. Deploy on one host
 
 When the core checks pass, import [fortiextender.yaml](../templates/fortiextender.yaml) with **Delete missing** off. Use one test host with the same SNMP interface settings as the probe. Start with max repetitions 5 and keep pilot notifications out of production actions. Link **FortiExtender by SNMP** once. Back up local changes before updating a pilot. Avoid linking older templates with overlapping keys or inventory fields to the same host. No external scripts or MIB files are needed for polling.
+
+### Upgrade from 0.3.0
+
+The 1.0.0 release changes only the template description and vendor version. No monitoring changes are required on a working 0.3.0 system. To display `7.4-1.0.0`, export any local customizations, import the YAML with **Update existing** enabled, review the diff and leave **Delete missing** off. Keep the existing host linked.
 
 ### Upgrade from 0.2.0
 
 1. Save the **Info** messages for the four failed walks before importing. Keep private details local. Export any customized template for rollback.
-2. Update the existing template in place with **Update existing** and **Create new** enabled. Keep **Delete missing** off and the existing host link intact. This updates all linked pilot hosts. Confirm vendor version `7.4-0.3.0`.
+2. Update the existing template in place with **Update existing** and **Create new** enabled. Keep **Delete missing** off and the existing host link intact. This updates all linked pilot hosts. Confirm vendor version `7.4-1.0.0`.
 3. On the host, run **Execute now** for `fex.modem.walk` and `fex.usage.walk` to discover the two independent indexes. Trigger the hourly inventory checks listed below for an early refresh. Leave the working interface settings unchanged.
 4. Allow 10–15 minutes and run the updated verification SQL. If either index walk still fails, inspect the specific Info message. The probe used one repetition on these two columns. For a controlled test, temporarily set max repetitions to 1 on this pilot interface, repeat the two checks and restore the original value. This setting also affects the working interface walks and can increase traffic. Avoid server-wide changes.
 
@@ -99,7 +103,7 @@ The 0.3.0 pilot on one FortiExtender 101G running 7.6.5 build 520 passed the col
 
 All nine interfaces had recent RX, TX and speed samples. Five reported a speed of zero. The high-bandwidth trigger requires a positive speed. Traffic counters continue to update even when the device supplies no usable link capacity. Check the individual interfaces before interpreting utilization.
 
-The five-minute window contained five samples each for RSSI, RSRP, RSRQ and SINR, and two for signal strength, which is polled every two minutes. Both usage items had recent samples. These results cover a single collection window. They do not establish uninterrupted collection or validate dashboard rendering and trigger recovery.
+The five-minute window contained five samples each for RSSI, RSRP, RSRQ and SINR, and two for signal strength, which is polled every two minutes. Both usage items had recent samples. The operator also confirmed dashboard rendering on the 101G deployment. Sample counts cover a single collection window. Trigger recovery was exercised separately in the lab.
 
 ### 101G verification checklist
 
@@ -121,6 +125,8 @@ Compare a busy port's rates and modem readings with the device. Check the System
 If all nine interfaces and the modem are expected to persist, set the host overrides `{$FEX.STATE.MIN}`, `{$FEX.TRAFFIC.MIN}` and `{$FEX.QUALITY.MIN}` to 9 and `{$FEX.MODEM.MIN}` to 1 after verification. Lower the minimums for transient interfaces. Keep per-link alerts limited to links expected to stay up.
 
 ## Lab evidence
+
+Zabbix 7.4.14 imported the stable YAML twice over the 0.3.0 installation. The existing item keys and IDs remained unchanged. In a separate SNMPv2c simulation with accelerated polling, an expected link went down, bandwidth crossed the utilization threshold, and error and discard rates exceeded their thresholds on separate test interfaces. All four alerts opened and recovered after normal readings resumed. The physical device was left undisturbed.
 
 Zabbix 7.4.14 accepted fresh import, reimport and upgrade from 0.2.0. With accelerated polling on synthetic SNMPv2c data, the server produced 101 discovered items, zero unsupported checks, seven inventory fields and fresh modem, data usage and traffic readings. The modem and usage rows had different indexes.
 

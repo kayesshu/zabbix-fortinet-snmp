@@ -7,7 +7,7 @@ zabbix_export:
   - uuid: 3cb9f220e34c47ea845a5e775a5e19a9
     template: FortiExtender by SNMP
     name: FortiExtender by SNMP
-    description: Direct FortiExtender SNMP pilot. Verify model, firmware, interface coverage and modem readings before enabling alerts. Optional inventory
+    description: Direct FortiExtender SNMP monitoring. Verify model, firmware, interface coverage and modem readings before enabling alerts. Optional inventory
       can write seven host fields. Requires SNMPv2c or v3.
     groups:
     - name: Templates/Network devices/Fortinet SNMP
@@ -594,7 +594,7 @@ zabbix_export:
       value: Fortinet
     vendor:
       name: Community
-      version: 7.4-0.3.0
+      version: 7.4-1.0.0
     macros:
     - macro: '{$FEX.IF.MATCHES}'
       value: ^.+$

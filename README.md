@@ -8,20 +8,21 @@ One independent template per product. Import the YAML for each product you monit
 |---|---|---|---|
 | FortiSwitch | 1.1.0 | [fortiswitch.yaml](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/v1.1.0/fortiswitch.yaml) | [Deployment](docs/deploy.md) · [Inventory upgrade](docs/deploy.md#automatic-host-inventory) · [SQL](tools/verify-fortiswitch.sql) |
 | FortiGate standalone | 1.0.0 | [fortigate.yaml](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortigate-v1.0.0/fortigate.yaml) | [Deployment](docs/fortigate.md) · [Inventory upgrade](docs/fortigate.md#automatic-host-inventory) · [SQL](tools/verify-fortigate.sql) |
+| FortiExtender | 1.0.0 | [fortiextender.yaml](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortiextender-v1.0.0/fortiextender.yaml) | [Deployment](docs/fortiextender.md) · [Upgrade](docs/fortiextender.md#upgrade-from-030) · [SQL](tools/verify-fortiextender.sql) |
 
-[Download both stable templates with docs and tools](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortigate-v1.0.0/zabbix-fortinet-snmp-fortigate-1.0.0.zip) · [FortiGate release notes](docs/releases/fortigate-1.0.0.md) · [FortiSwitch release notes](docs/releases/1.1.0.md) · [Checksums](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortigate-v1.0.0/SHA256SUMS) · [Previous FortiSwitch 1.0.0](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/tag/v1.0.0)
+[Download all three templates with docs and tools](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortiextender-v1.0.0/zabbix-fortinet-snmp-fortiextender-1.0.0.zip) · [Checksums](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortiextender-v1.0.0/SHA256SUMS)
 
-The latest development files are [FortiSwitch](templates/fortiswitch.yaml) and [FortiGate](templates/fortigate.yaml) on `main`. Extract the ZIP before importing. Keep **Delete missing** off during upgrades.
+Release notes for [FortiExtender 1.0.0](docs/releases/fortiextender-1.0.0.md), [FortiGate 1.0.0](docs/releases/fortigate-1.0.0.md) and [FortiSwitch 1.1.0](docs/releases/1.1.0.md). [Previous FortiSwitch 1.0.0](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/tag/v1.0.0)
 
-## FortiExtender by SNMP · 0.3.0 pilot
+The latest development files are [FortiSwitch](templates/fortiswitch.yaml), [FortiGate](templates/fortigate.yaml) and [FortiExtender](templates/fortiextender.yaml) on `main`. Extract the ZIP before importing. Keep **Delete missing** off during upgrades.
 
-[Probe](tools/probe_fortiextender.py) · [Test guide](docs/fortiextender.md) · [Pilot YAML](templates/fortiextender.yaml) · [Verification SQL](tools/verify-fortiextender.sql)
+## FortiExtender by SNMP
 
-Run the read-only probe before linking the template. The [0.3.0 field check](docs/fortiextender.md#101g-field-results) on a 101G running 7.6.5 build 520 confirmed all five discovery rules, 101 discovered items, zero unsupported items and all seven automatic inventory fields. See the [upgrade guide](docs/fortiextender.md#upgrade-from-020) and [verification checklist](docs/fortiextender.md#101g-verification-checklist). The pilot is available on `main` and is separate from the stable ZIP.
+The [101G field check](docs/fortiextender.md#101g-field-results) on firmware 7.6.5 build 520 confirmed all five discovery rules, 101 discovered items, zero unsupported items, four dashboard pages and seven populated inventory fields. See the [read-only probe](tools/probe_fortiextender.py) and [verification checklist](docs/fortiextender.md#101g-verification-checklist) for interface, cellular and data usage checks.
 
 ## Automatic host inventory
 
-On each host, **Inventory → Automatic** allows mapped items to update Type, Name, Vendor, Model, Serial number A, OS and OS (Full details). Check for field conflicts and preserve existing values before importing. Inventory refreshes hourly. Switch model names cover 110G-FPOE, 124F and 124F-POE. The FortiGate model mapping covers the 90G. Both guides describe how to refresh immediately.
+On each host, **Inventory → Automatic** allows mapped items to update Type, Name, Vendor, Model, Serial number A, OS and OS (Full details). Check for field conflicts and preserve existing values before importing. Inventory refreshes hourly. Switch model names cover 110G-FPOE, 124F and 124F-POE. The FortiGate model mapping covers the 90G. FortiExtender reads the model from the device. Each deployment guide describes how to refresh inventory immediately.
 
 ## FortiGate standalone by SNMP
 
@@ -61,7 +62,7 @@ The YAML uses numeric OIDs. Production polling requires no Python, shell scripts
 
 ## Validation status
 
-Both stable templates were imported and reimported together on **Zabbix 7.4.14**. The switch monitoring in 1.0.0 passed operator acceptance on three physical switches. FortiSwitch inventory was tested with simulated SNMPv2c devices. The FortiGate 1.0.0 monitoring configuration passed field verification with SNMPv3 on an FG-90G. See [test details](docs/testing.md) for what was measured. Exact firmware, model and SNMP views affect availability. Direct polling of the switch is required. FortiGate controller tables use different indexes and OIDs.
+All three stable templates were imported and reimported on **Zabbix 7.4.14**. The switch monitoring in 1.0.0 passed operator acceptance on three physical switches. FortiSwitch inventory was tested with simulated SNMPv2c devices. The FortiGate 1.0.0 monitoring configuration passed field verification with SNMPv3 on an FG-90G. See [switch test details](docs/testing.md) and [FortiExtender lab evidence](docs/fortiextender.md#lab-evidence) for what was measured. Exact firmware, model and SNMP views affect availability. Direct polling of the switch is required. FortiGate controller tables use different indexes and OIDs.
 
 Contributions should include a model, firmware, Zabbix version and a sanitized capability report. Keep credentials, raw walks, addresses, device serials, real interface labels, configuration exports and proprietary MIB files out of issues and commits.
 
