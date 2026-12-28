@@ -11,6 +11,15 @@ read -r -p 'FortiExtender address: ' FEX
 python3 tools/probe_fortiextender.py "$FEX" --version 2c --ask-community | tee fortiextender-report.json
 ```
 
+To recheck interface coverage without querying modem, inventory or usage data, use the short form below. Probe 0.2.1 adds `probeVersion` to the report. The `version` field still refers to SNMP. A successful full report without `interfaces` came from the initial probe and cannot establish 32-bit counter support on SNMPv2c.
+
+```bash
+python3 tools/probe_fortiextender.py --probe-version
+python3 tools/probe_fortiextender.py "$FEX" --version 2c --ask-community --interfaces-only
+```
+
+Check `interfaces.counter32` and `interfaces.counter64` for usable inbound/outbound pairs. When both are zero, inspect `columnIssues` for timeouts and missing objects. Availability of error or discard counters alone does not establish traffic coverage.
+
 The [probe](../tools/probe_fortiextender.py) also runs as a standalone file. Omit `tools/` when using a direct download. SNMPv2c sends the community unencrypted. Use a protected management network. For configured SNMPv3 authPriv use `--version 3 --ask-v3` (SHA-256 and AES-256) or add `--priv AES128` for AES-128. A protected Net-SNMP profile can replace the prompt flags. SNMPv1 is diagnostic only.
 
 - The probe starts with sysUpTime and sysObjectID. An unrecognized enterprise branch stops vendor checks. A timeout alone cannot identify its cause.

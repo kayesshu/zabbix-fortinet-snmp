@@ -145,6 +145,28 @@ class ExtenderTests(unittest.TestCase):
         summary = ext.interface_coverage(data)
         self.assertEqual([summary[k] for k in ("traffic", "counter64", "counter32")], [2, 1, 1])
 
+    def test_interfaces_only(self):
+        args = SimpleNamespace(version="2c", audit=None, repetitions=5, identity_only=False,
+                               interfaces_only=True)
+        def read(args, oids, bulk=False):
+            oid = oids[0]
+            if oid == ext.U:
+                return "ok", {oid: "10"}
+            if oid == ext.ID:
+                return "ok", {oid: "OID: ." + ext.FEX + ".200.1013"}
+            self.assertTrue(bulk)
+            self.assertIn(oid, ext.STANDARD.values())
+            return "noSuchObject", {}
+
+        with patch.object(ext, "read", side_effect=read) as mock:
+            report = ext.inventory(args)
+        self.assertEqual(mock.call_count, 2 + len(ext.STANDARD))
+        self.assertEqual(report["probeVersion"], ext.PROBE_VERSION)
+        self.assertIn("ifInOctets", report["columnIssues"])
+        self.assertEqual(report["interfaces"]["traffic"], 0)
+        self.assertFalse(report["trafficCandidate"])
+        self.assertNotIn("groups", report)
+
     def test_wrong_device(self):
         args = SimpleNamespace(version="2c", audit=None, repetitions=5)
         with patch.object(ext, "read", side_effect=[("ok", {ext.U: "10"}), ("ok", {ext.ID: "OID: .1.3.6.1.4.1.12356.101.1.942"})]) as call:
@@ -184,12 +206,21 @@ class ExtenderTests(unittest.TestCase):
                 result = subprocess.run([sys.executable, str(ROOT / "tools/probe_fortiextender.py"),
                                          "127.0.0.1:" + port, "--timeout", "1", "--retries", "0"],
                                         capture_output=True, env=dict(os.environ, SNMPCONFPATH=d), text=True, timeout=45)
+                compact = subprocess.run([sys.executable, str(ROOT / "tools/probe_fortiextender.py"),
+                                          "127.0.0.1:" + port, "--version", "2c", "--interfaces-only"],
+                                         capture_output=True, env=dict(os.environ, SNMPCONFPATH=d), text=True, timeout=45)
             finally:
                 proc.terminate()
                 proc.wait(timeout=5)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         out = json.loads(result.stdout)
         self.assertTrue(out["coreCandidate"])
+        self.assertEqual(compact.returncode, 0, compact.stdout + compact.stderr)
+        short = json.loads(compact.stdout)
+        self.assertTrue(short["interfacesOnly"])
+        self.assertEqual(short["interfaces"], out["interfaces"])
+        self.assertNotIn("PRIVATE_", compact.stdout)
+        self.assertNotIn("firmwareVersion", short)
         summary = out["interfaces"]
         self.assertEqual(summary["stateAndQuality"], count)
         self.assertEqual(summary["counter64"], 0 if args else count)

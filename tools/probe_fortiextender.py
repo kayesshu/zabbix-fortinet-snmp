@@ -16,6 +16,7 @@ import subprocess
 import tempfile
 import warnings
 
+PROBE_VERSION = "0.2.1"
 U = "1.3.6.1.2.1.1.3.0"
 ID = "1.3.6.1.2.1.1.2.0"
 FEX = "1.3.6.1.4.1.12356.121"
@@ -229,7 +230,7 @@ def measurement_format(raw):
 
 def inventory(a):
     legacy = a.version == "1"
-    report = {"utc": utc(), "version": a.version, "mibAudit": a.audit,
+    report = {"probeVersion": PROBE_VERSION, "utc": utc(), "version": a.version, "mibAudit": a.audit,
               "maxRepetitions": None if legacy else a.repetitions,
               "scalars": {}, "groups": {}, "coreCandidate": False}
     if a.version == "3" and a.priv:
@@ -252,17 +253,18 @@ def inventory(a):
     if a.identity_only:
         report.update(identityOnly=True, coreCandidate=None)
         return report
-    scalar("sysName", "1.3.6.1.2.1.1.5.0")
-    values = {n: scalar(n, root + ".0") for n, (root, _) in SCALARS.items()}
-    text = values["fextInfoModel"] + " " + values["fextInfoImage"]
-    report["model101G"] = bool(re.search(r"(?:(?<!\d)101G|\bFXE11G)(?![A-Za-z0-9])", text, re.I)) if text.strip() else None
-    fw = values["fextInfoImage"] + " " + values["fextInfoVERSION"]
-    match = re.search(r"(?<![\d.])(\d{1,2}\.\d{1,2}\.\d{1,3})(?![\d.])", fw)
-    report["firmwareVersion"] = match[1] if match else None
-    build = re.search(r"\bbuild[ -]?(\d{1,6})\b", fw, re.I)
-    report["firmwareBuild"] = build[1] if build else None
-    report["withinPercentRange"] = {n: bool(re.fullmatch(r"\d{1,3}", values[n]) and int(values[n]) <= 100)
-                                    for n in ("fextInfoCPUUsage", "fextInfoMemUsage")}
+    if not a.interfaces_only:
+        scalar("sysName", "1.3.6.1.2.1.1.5.0")
+        values = {n: scalar(n, root + ".0") for n, (root, _) in SCALARS.items()}
+        text = values["fextInfoModel"] + " " + values["fextInfoImage"]
+        report["model101G"] = bool(re.search(r"(?:(?<!\d)101G|\bFXE11G)(?![A-Za-z0-9])", text, re.I)) if text.strip() else None
+        fw = values["fextInfoImage"] + " " + values["fextInfoVERSION"]
+        match = re.search(r"(?<![\d.])(\d{1,2}\.\d{1,2}\.\d{1,3})(?![\d.])", fw)
+        report["firmwareVersion"] = match[1] if match else None
+        build = re.search(r"\bbuild[ -]?(\d{1,6})\b", fw, re.I)
+        report["firmwareBuild"] = build[1] if build else None
+        report["withinPercentRange"] = {n: bool(re.fullmatch(r"\d{1,3}", values[n]) and int(values[n]) <= 100)
+                                        for n in ("fextInfoCPUUsage", "fextInfoMemUsage")}
 
     # Discover modem/usage indexes only on the modem label columns. Read
     # individual metrics with exact GETs, avoiding walks across the LTE subtree.
@@ -271,6 +273,8 @@ def inventory(a):
     data, columns = {}, {}
     formats = {}
     for group, names in GROUPS.items():
+        if a.interfaces_only and any(name not in STANDARD for name in names):
+            continue
         if legacy and group == "traffic":
             continue
         for name in names:
@@ -313,6 +317,11 @@ def inventory(a):
     report["coreCandidate"] = bool(not legacy and report["basicReadable"]
                                    and coverage["stateAndQuality"])
     report["trafficCandidate"] = bool(not legacy and coverage["traffic"])
+    if a.interfaces_only:
+        report["interfacesOnly"] = True
+        report["columnIssues"] = {name: result[0] for name, result in columns.items()
+                                  if result[0] != "ok"}
+        del report["groups"], report["measurementFormats"]
     return report
 
 
@@ -367,6 +376,7 @@ def prompt_master_key(protocol, field):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--probe-version", action="version", version=PROBE_VERSION)
     p.add_argument("target", nargs="?", help="DNS name or IPv4 address with optional :port")
     p.add_argument("--version", choices=["1", "2", "2c", "3"], default="2c")
     p.add_argument("--ask-community", action="store_true", help="Prompt for the v1 or v2c read community")
@@ -381,6 +391,8 @@ def main():
                    help="Compare the two local MIB files against the reference before polling")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--mib-only", action="store_true", help="Compare local MIBs without contacting any host")
+    mode.add_argument("--interfaces-only", action="store_true",
+                      help="Check standard interface labels, states, speeds and counters only after identity")
     mode.add_argument("--identity-only", action="store_true", help="Only GET sysUpTime and sysObjectID")
     p.add_argument("--source-ip", type=ipaddress.IPv4Address,
                    help="Local IPv4 for a prompted profile. Defaults to OS routing.")
