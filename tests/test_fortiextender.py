@@ -1,0 +1,132 @@
+"""FortiExtender profile, sanitization and Net-SNMP checks using synthetic data."""
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+import yaml
+import agent
+from agent import oid, v
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import probe_fortiextender as ext
+
+YAML = ROOT / "templates/fortiextender.yaml"
+T, = yaml.safe_load(YAML.read_text())["zabbix_export"]["templates"]
+base_rows = agent.data
+
+
+def fixture(elapsed, sparse=False, fault=False, core=False):
+    rows = {k: val for k, val in base_rows(elapsed, core=True).items() if k[:6] == (1, 3, 6, 1, 2, 1)}
+    # Deliberately use a synthetic suffix. The reference does not define the 101G.
+    rows[oid(ext.ID)] = v.ObjectIdentifier(oid(ext.FEX + ".200.9999"))
+    rows[oid("1.3.6.1.2.1.1.5.0")] = v.OctetString("PRIVATE_HOST")
+    if core:
+        return rows
+    values = {"fextInfoModel": "FortiExtender", "fextInfoImage": "FXE11G-v7.6.5-build520",
+              "fextInfoCPUUsage": 11, "fextInfoMemUsage": 39, "fextInfoUptime": "2 days"}
+    for name, (root, kind) in ext.SCALARS.items():
+        constructor = v.Integer if kind == "Integer32" else v.OctetString
+        rows[oid(root + ".0")] = constructor(values.get(name, "PRIVATE_VALUE"))
+    for idx in ("3", "7"):
+        stats = {"RSSI": "-71 dBm", "RSRP": "-97", "RSRQ": "-12.3 dB", "SINR": "n/a" if idx == "7" else "16.2 dB",
+                 "Temperature": "35 C", "ConnectStatus": "connected", "ReconnectCount": 4}
+        for name, arc in ext.RADIO.items():
+            raw = stats.get(name, "PRIVATE_LABEL")
+            rows[oid(ext.MODEM + "." + str(arc) + "." + idx)] = (
+                v.Integer(raw) if isinstance(raw, int) else v.OctetString(raw))
+    for name, arc in ext.DATA.items():
+        rows[oid(ext.USAGE + "." + str(arc) + ".9")] = (
+            v.Integer(42) if arc in (3, 6, 8) else v.OctetString("PRIVATE_USAGE"))
+    return rows
+
+
+class ExtenderTests(unittest.TestCase):
+    def test_isolation(self):
+        self.assertEqual(T["template"], "FortiExtender by SNMP")
+        masters = {i["key"] for i in T["items"] if i["type"] == "SNMP_AGENT"}
+        self.assertEqual(len(masters), 8)
+        self.assertEqual(len(T["discovery_rules"]), 4)
+        self.assertEqual({i.get("inventory_link") for i in T["items"] if "inventory_link" in i},
+                         {"NAME", "TYPE", "VENDOR", "OS", "OS_FULL", "SERIALNO_A", "MODEL"})
+        for obj in T["items"] + T["discovery_rules"] + [
+                p for d in T["discovery_rules"] for p in d["item_prototypes"]]:
+            self.assertTrue(obj["key"].startswith("fex."))
+            if "master_item" in obj:
+                self.assertIn(obj["master_item"]["key"], masters)
+        self.assertFalse(any(s in YAML.read_text() for s in ("fgt.", "fsw.", "FortiGate", "FortiSwitch")))
+
+    def test_modem_roots(self):
+        allowed = {2, 7, 16, 22, 23, 26, 27, 28, 29, 30, 32, 33, 35, 37, 38, 39}
+        self.assertEqual(set(ext.RADIO.values()), allowed)
+        self.assertEqual(set(ext.DATA.values()), {2, 3, 6, 7, 8, 9})
+        walk = next(i for i in T["items"] if i["key"] == "fex.modem.walk")
+        self.assertEqual(walk["history"], "0")
+        roots = walk["snmp_oid"][5:-1].split(",")
+        self.assertEqual(set(roots[1:]), {ext.MODEM + "." + str(n) for n in (2, 32, 22, 29, 30, 28, 33, 37)})
+        self.assertEqual(len(T["dashboards"][0]["pages"]), 4)
+
+    def test_wrong_device(self):
+        args = SimpleNamespace(version="2c", audit=None, repetitions=5)
+        with patch.object(ext, "read", side_effect=[("ok", {ext.U: "10"}), ("ok", {ext.ID: "OID: .1.3.6.1.4.1.12356.101.1.942"})]) as call:
+            result = ext.inventory(args)
+        self.assertIn("stop", result)
+        self.assertEqual(call.call_count, 2)
+
+    def test_mib_mismatch(self):
+        core = "FORTINET-CORE-MIB DEFINITIONS ::= BEGIN\nfortinet MODULE-IDENTITY ::= { enterprises 12356 }"
+        mib = ("FORTINET-FORTIEXTENDER-MIB DEFINITIONS ::= BEGIN\n"
+               " fnFortiExtenderMib MODULE-IDENTITY ::= {fortinet 121}\n"
+               " info OBJECT IDENTIFIER ::= {fnFortiExtenderMib 21}\n"
+               " sys OBJECT IDENTIFIER ::= {info 1}\n"
+               " status OBJECT-IDENTITY ::= {sys 2}\n"
+               " fextInfoCPUUsage OBJECT-TYPE SYNTAX Integer32 MAX-ACCESS read-only ::= {status 1}\n")
+        key = "fextInfoCPUUsage"
+        self.assertNotIn(key, ext.audit_mibs(core, mib)["differences"])
+        for src, dst, error in (("read-only", "not-accessible", "accessMismatch"),
+                                ("Integer32", "Counter32", "syntaxMismatch"), ("status 1", "status 3", "oidMismatch")):
+            self.assertEqual(ext.audit_mibs(core, mib.replace(src, dst))["differences"][key], error)
+
+    @unittest.skipUnless(shutil.which("snmpget") and shutil.which("snmpbulkwalk"), "Install Net-SNMP")
+    def test_loopback(self):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = str(sock.getsockname()[1])
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "snmp.conf").write_text("defCommunity fixture\n")
+            proc = subprocess.Popen([sys.executable, __file__, "--port", port])
+            try:
+                time.sleep(0.9)
+                result = subprocess.run([sys.executable, str(ROOT / "tools/probe_fortiextender.py"),
+                                         "127.0.0.1:" + port, "--timeout", "1", "--retries", "0"],
+                                        capture_output=True, env=dict(os.environ, SNMPCONFPATH=d), text=True, timeout=45)
+            finally:
+                proc.terminate()
+                proc.wait(timeout=5)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        out = json.loads(result.stdout)
+        self.assertTrue(out["model101G"] and out["coreCandidate"])
+        self.assertEqual(out["firmwareVersion"], "7.6.5")
+        self.assertEqual(out["firmwareBuild"], "520")
+        self.assertEqual(out["groups"]["radio"]["complete"], 2)
+        self.assertEqual(out["groups"]["usage"]["complete"], 1)
+        self.assertEqual(out["measurementFormats"]["fextInfoModemStatusSINR"], ["db", "missing"])
+        for secret in ("127.0.0.1", "PRIVATE_", "fixture", "port100", "-71 dBm"):
+            self.assertNotIn(secret, result.stdout + result.stderr)
+
+
+if __name__ == "__main__":
+    if "--port" in sys.argv:
+        agent.data = fixture
+        agent.main()
+    else:
+        unittest.main()

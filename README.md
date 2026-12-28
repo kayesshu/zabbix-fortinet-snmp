@@ -1,6 +1,6 @@
 # Fortinet SNMP monitoring for Zabbix 7.4
 
-One independent template per product. Import the YAML for each product you monitor and link it to the matching hosts. Both templates support SNMPv2c and SNMPv3 authPriv, use numeric OIDs and can populate seven host inventory fields.
+One independent template per product. Import the YAML for each product you monitor and link it to the matching hosts. The templates support SNMPv2c and SNMPv3 authPriv, use numeric OIDs and can populate seven host inventory fields.
 
 ## Downloads
 
@@ -9,9 +9,15 @@ One independent template per product. Import the YAML for each product you monit
 | FortiSwitch | 1.1.0 | [fortiswitch.yaml](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/v1.1.0/fortiswitch.yaml) | [Deployment](docs/deploy.md) · [Inventory upgrade](docs/deploy.md#automatic-host-inventory) · [SQL](tools/verify-fortiswitch.sql) |
 | FortiGate standalone | 1.0.0 | [fortigate.yaml](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortigate-v1.0.0/fortigate.yaml) | [Deployment](docs/fortigate.md) · [Inventory upgrade](docs/fortigate.md#automatic-host-inventory) · [SQL](tools/verify-fortigate.sql) |
 
-[Download both templates with docs and tools](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortigate-v1.0.0/zabbix-fortinet-snmp-fortigate-1.0.0.zip) · [FortiGate release notes](docs/releases/fortigate-1.0.0.md) · [FortiSwitch release notes](docs/releases/1.1.0.md) · [Checksums](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortigate-v1.0.0/SHA256SUMS) · [Previous FortiSwitch 1.0.0](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/tag/v1.0.0)
+[Download both stable templates with docs and tools](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortigate-v1.0.0/zabbix-fortinet-snmp-fortigate-1.0.0.zip) · [FortiGate release notes](docs/releases/fortigate-1.0.0.md) · [FortiSwitch release notes](docs/releases/1.1.0.md) · [Checksums](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortigate-v1.0.0/SHA256SUMS) · [Previous FortiSwitch 1.0.0](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/tag/v1.0.0)
 
 The latest development files are [FortiSwitch](templates/fortiswitch.yaml) and [FortiGate](templates/fortigate.yaml) on `main`. Extract the ZIP before importing. Keep **Delete missing** off during upgrades.
+
+## FortiExtender by SNMP · 0.1.0 pilot
+
+[Probe](tools/probe_fortiextender.py) · [Test guide](docs/fortiextender.md) · [Pilot YAML](templates/fortiextender.yaml) · [Verification SQL](tools/verify-fortiextender.sql)
+
+Run the read-only probe before linking the template. The pilot targets the 101G and has been tested with simulated SNMPv2c responses on Zabbix 7.4.14. Physical device verification is pending. The pilot is available on `main` and is separate from the stable ZIP.
 
 ## Automatic host inventory
 
@@ -55,7 +61,7 @@ The YAML uses numeric OIDs. Production polling requires no Python, shell scripts
 
 ## Validation status
 
-Both templates were imported and reimported together on **Zabbix 7.4.14**. The switch monitoring in 1.0.0 passed operator acceptance on three physical switches. FortiSwitch inventory was tested with simulated SNMPv2c devices. The FortiGate 1.0.0 monitoring configuration passed field verification with SNMPv3 on an FG-90G. See [test details](docs/testing.md) for what was measured. Exact firmware, model and SNMP views affect availability. Direct polling of the switch is required. FortiGate controller tables use different indexes and OIDs.
+Both stable templates were imported and reimported together on **Zabbix 7.4.14**. The switch monitoring in 1.0.0 passed operator acceptance on three physical switches. FortiSwitch inventory was tested with simulated SNMPv2c devices. The FortiGate 1.0.0 monitoring configuration passed field verification with SNMPv3 on an FG-90G. See [test details](docs/testing.md) for what was measured. Exact firmware, model and SNMP views affect availability. Direct polling of the switch is required. FortiGate controller tables use different indexes and OIDs.
 
 Contributions should include a model, firmware, Zabbix version and a sanitized capability report. Keep credentials, raw walks, addresses, device serials, real interface labels, configuration exports and proprietary MIB files out of issues and commits.
 

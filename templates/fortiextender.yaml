@@ -1,0 +1,1460 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+  - uuid: cf925358f2e04d18b7b877dab5bf387a
+    name: Templates/Network devices/Fortinet SNMP
+  templates:
+  - uuid: 3cb9f220e34c47ea845a5e775a5e19a9
+    template: FortiExtender by SNMP
+    name: FortiExtender by SNMP
+    description: Direct FortiExtender SNMP pilot. Verify model, firmware, interface coverage and modem readings before enabling alerts. Optional inventory
+      can write seven host fields. Requires SNMPv2c or v3.
+    groups:
+    - name: Templates/Network devices/Fortinet SNMP
+    items:
+    - uuid: 345042eb94c94bf887faacde1015a846
+      name: SNMP agent uptime
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.3.0]
+      key: fex.uptime
+      delay: 1m
+      history: 14d
+      value_type: UNSIGNED
+      tags:
+      - tag: component
+        value: system
+      units: uptime
+      preprocessing:
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+      description: Time since management subsystem initialization. TimeTicks wraps after about 497 days.
+      triggers:
+      - uuid: 34372c77fcab457ba2d0c2c0a3f1c999
+        name: FortiExtender SNMP uptime missing for 5 minutes
+        expression: nodata(/FortiExtender by SNMP/fex.uptime,5m)=1
+        priority: HIGH
+    - uuid: d1af5717f4974ea3a6f7a10f15f91d3b
+      name: Model object ID
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.2.0]
+      key: fex.objectid
+      delay: 1h
+      history: 14d
+      value_type: CHAR
+      tags:
+      - tag: component
+        value: system
+      trends: '0'
+    - uuid: 27c3078ed2c84427aee78f2297c1be66
+      name: Port raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.7,1.3.6.1.2.1.2.2.1.8]
+      key: fex.state.walk
+      delay: 1m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: 6c1e9460ebeb4e5faf4f9b664d0c62f3
+      name: Port complete rows
+      type: DEPENDENT
+      key: fex.state.rows
+      history: 14d
+      master_item:
+        key: fex.state.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.2.2.1.7
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.2.1.2.2.1.8
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 3; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return rows.length;
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: 60445c7245d34699a56fd68506463b21
+        name: Port data missing or below expected count
+        expression: nodata(/FortiExtender by SNMP/fex.state.rows,12m)=1 or (count(/FortiExtender by SNMP/fex.state.rows,#2)=2 and max(/FortiExtender by
+          SNMP/fex.state.rows,#2)<{$FEX.STATE.MIN})
+        priority: WARNING
+        dependencies:
+        - name: FortiExtender SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiExtender by SNMP/fex.uptime,5m)=1
+    - uuid: bc093f49fe6f42c0931c55435d3d1259
+      name: Bandwidth raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.31.1.1.1.6,1.3.6.1.2.1.31.1.1.1.10,1.3.6.1.2.1.31.1.1.1.15]
+      key: fex.traffic.walk
+      delay: 1m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: 4654e0cf4b0247439181a0cf21c97d28
+      name: Bandwidth complete rows
+      type: DEPENDENT
+      key: fex.traffic.rows
+      history: 14d
+      master_item:
+        key: fex.traffic.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.31.1.1.1.6
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.2.1.31.1.1.1.10
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.2.1.31.1.1.1.15
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 4; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return rows.length;
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: bce6f8440c7a481daf6072bfcde6097c
+        name: Bandwidth data missing or below expected count
+        expression: nodata(/FortiExtender by SNMP/fex.traffic.rows,12m)=1 or (count(/FortiExtender by SNMP/fex.traffic.rows,#2)=2 and max(/FortiExtender
+          by SNMP/fex.traffic.rows,#2)<{$FEX.TRAFFIC.MIN})
+        priority: WARNING
+        dependencies:
+        - name: FortiExtender SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiExtender by SNMP/fex.uptime,5m)=1
+    - uuid: 60abc187d04e4f5594a5dc301d8f3dad
+      name: Packet quality raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.14,1.3.6.1.2.1.2.2.1.20,1.3.6.1.2.1.2.2.1.13,1.3.6.1.2.1.2.2.1.19]
+      key: fex.quality.walk
+      delay: 1m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: 836bd06d5c004b638418c3fbf6643f52
+      name: Packet quality complete rows
+      type: DEPENDENT
+      key: fex.quality.rows
+      history: 14d
+      master_item:
+        key: fex.quality.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.2.2.1.14
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.2.1.2.2.1.20
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.2.1.2.2.1.13
+        - '0'
+        - '{#C4}'
+        - 1.3.6.1.2.1.2.2.1.19
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 5; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return rows.length;
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: 02836c33445444279c410c022fb88619
+        name: Packet quality data missing or below expected count
+        expression: nodata(/FortiExtender by SNMP/fex.quality.rows,12m)=1 or (count(/FortiExtender by SNMP/fex.quality.rows,#2)=2 and max(/FortiExtender
+          by SNMP/fex.quality.rows,#2)<{$FEX.QUALITY.MIN})
+        priority: WARNING
+        dependencies:
+        - name: FortiExtender SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiExtender by SNMP/fex.uptime,5m)=1
+    - uuid: ee8f81c17ab84719b6145e38f8b42f4b
+      name: Platform inventory raw walk
+      type: SNMP_AGENT
+      key: fex.inventory.walk
+      delay: 1h
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.2.1.1.5,1.3.6.1.4.1.12356.100.1.1.1,1.3.6.1.4.1.12356.121.21.1.1.1,1.3.6.1.4.1.12356.121.21.1.1.3,1.3.6.1.4.1.12356.121.21.1.1.5,1.3.6.1.4.1.12356.121.21.1.1.9]
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 0e402d416c5442c0b6d272878738512c
+      key: fex.name
+      name: System name
+      type: DEPENDENT
+      master_item:
+        key: fex.inventory.walk
+      value_type: CHAR
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.2.1.1.5.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - \S
+        error_handler: DISCARD_VALUE
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      inventory_link: NAME
+    - uuid: c66cc24fdfce47c9bc98ecb078aca447
+      key: fex.serial
+      name: Serial number
+      type: DEPENDENT
+      master_item:
+        key: fex.inventory.walk
+      value_type: CHAR
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.121.21.1.1.5
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.100.1.1.1
+        - '0'
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var rows = JSON.parse(value);
+          for (var i = 0; i < rows.length; i++) {
+              if (String(rows[i]['{#SNMPINDEX}']) !== '0') continue;
+              for (var n = 0; n < 2; n++) {
+                  var s = String(rows[i]['{#C' + n + '}'] || '').trim();
+                  if (s && !/^(?:unknown|none|n\/a|0+|no such .*)$/i.test(s)) return s;
+              }
+          }
+          return null;
+        error_handler: DISCARD_VALUE
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      inventory_link: SERIALNO_A
+    - uuid: f24565bbf9d1494cad1b04b5cd563c72
+      key: fex.version
+      name: System image
+      type: DEPENDENT
+      master_item:
+        key: fex.inventory.walk
+      value_type: CHAR
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.121.21.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.121.21.1.1.9
+        - '0'
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var rows = JSON.parse(value);
+          for (var i = 0; i < rows.length; i++) {
+              if (String(rows[i]['{#SNMPINDEX}']) !== '0') continue;
+              for (var n = 0; n < 2; n++) {
+                  var s = String(rows[i]['{#C' + n + '}'] || '').trim();
+                  if (s && !/^(?:unknown|none|n\/a|0+|no such .*)$/i.test(s)) return s;
+              }
+          }
+          return null;
+        error_handler: DISCARD_VALUE
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      inventory_link: OS_FULL
+    - uuid: 2cf43e70b9374b6eb0f6e296ebc0dd37
+      key: fex.inventory.os
+      name: Operating system
+      type: DEPENDENT
+      master_item:
+        key: fex.inventory.walk
+      value_type: CHAR
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.121.21.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.121.21.1.1.9
+        - '0'
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var rows = JSON.parse(value);
+          for (var i = 0; i < rows.length; i++) {
+              if (String(rows[i]['{#SNMPINDEX}']) !== '0') continue;
+              for (var n = 0; n < 2; n++) {
+                  var s = String(rows[i]['{#C' + n + '}'] || '').trim();
+                  if (s && !/^(?:unknown|none|n\/a|0+|no such .*)$/i.test(s)) return s;
+              }
+          }
+          return null;
+        error_handler: DISCARD_VALUE
+      - type: REGEX
+        parameters:
+        - (?i)(?:^|[^0-9.])v?([0-9]+\.[0-9]+\.[0-9]+)(?:[^0-9.]|$)
+        - FortiExtenderOS \1
+        error_handler: DISCARD_VALUE
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      inventory_link: OS
+    - uuid: feda2dd612514ae9bd522f14178a3fa8
+      key: fex.inventory.model
+      name: Model
+      type: DEPENDENT
+      master_item:
+        key: fex.inventory.walk
+      value_type: CHAR
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.121.21.1.1.3.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - \S
+        error_handler: DISCARD_VALUE
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      inventory_link: MODEL
+    - uuid: 80038616d4094a9e961e576821b19de0
+      key: fex.inventory.type
+      name: Inventory type
+      type: DEPENDENT
+      master_item:
+        key: fex.objectid
+      value_type: CHAR
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - ^\.?1\.3\.6\.1\.4\.1\.12356\.121\.[0-9.]+$
+        - Cellular gateway
+        error_handler: DISCARD_VALUE
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      inventory_link: TYPE
+    - uuid: 1a41fdc4192644aa8e26fa9836430a4c
+      key: fex.inventory.vendor
+      name: Inventory vendor
+      type: DEPENDENT
+      master_item:
+        key: fex.objectid
+      value_type: CHAR
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - ^\.?1\.3\.6\.1\.4\.1\.12356\.121\.[0-9.]+$
+        - Fortinet
+        error_handler: DISCARD_VALUE
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      inventory_link: VENDOR
+    - uuid: 82b6bb7d58e74574bdad6373ca5270e1
+      name: System status raw walk
+      type: SNMP_AGENT
+      key: fex.system.walk
+      delay: 1m
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.4.1.12356.121.21.1.2.1,1.3.6.1.4.1.12356.121.21.1.2.2,1.3.6.1.4.1.12356.121.21.1.2.3]
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+    - uuid: f585e3b5f5754fc8a925720b5fb80cf7
+      key: fex.cpu
+      name: CPU usage (raw)
+      type: DEPENDENT
+      master_item:
+        key: fex.system.walk
+      value_type: FLOAT
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.121.21.1.2.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      history: 14d
+      tags:
+      - tag: component
+        value: system
+    - uuid: 13dbf1fec233422d869b5ea46a50c8af
+      key: fex.memory
+      name: Memory usage (raw)
+      type: DEPENDENT
+      master_item:
+        key: fex.system.walk
+      value_type: FLOAT
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.121.21.1.2.2.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      history: 14d
+      tags:
+      - tag: component
+        value: system
+    - uuid: a15f656012e644c3b00cb3c01800ec59
+      key: fex.uptime.text
+      name: System uptime (raw)
+      type: DEPENDENT
+      master_item:
+        key: fex.system.walk
+      value_type: CHAR
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.121.21.1.2.3.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      history: 14d
+      tags:
+      - tag: component
+        value: system
+      trends: '0'
+    - uuid: bb70e236a8654caa9da6fa1fb3abdf8b
+      name: Modem status and signal raw walk
+      type: SNMP_AGENT
+      key: fex.modem.walk
+      delay: 1m
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.4.1.12356.121.21.3.1.1.2,1.3.6.1.4.1.12356.121.21.3.1.1.32,1.3.6.1.4.1.12356.121.21.3.1.1.22,1.3.6.1.4.1.12356.121.21.3.1.1.29,1.3.6.1.4.1.12356.121.21.3.1.1.30,1.3.6.1.4.1.12356.121.21.3.1.1.28,1.3.6.1.4.1.12356.121.21.3.1.1.33,1.3.6.1.4.1.12356.121.21.3.1.1.37]
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+    - uuid: aa752420448a43528e4de331816d2885
+      key: fex.modem.rows
+      name: Discovered modem rows
+      type: DEPENDENT
+      master_item:
+        key: fex.modem.walk
+      value_type: UNSIGNED
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#MODEM}'
+        - 1.3.6.1.4.1.12356.121.21.3.1.1.2
+        - '0'
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var rows = JSON.parse(value), found = [];
+          for (var i = 0; i < rows.length; i++) {
+              var idx = String(rows[i]['{#SNMPINDEX}']);
+              if (/^\d+$/.test(idx) && String(rows[i]['{#MODEM}'] || '').trim()) found.push({'{#SNMPINDEX}':idx});
+          }
+          return JSON.stringify(found);
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - return JSON.parse(value).length;
+        error_handler: DISCARD_VALUE
+      history: 14d
+      tags:
+      - tag: component
+        value: modem
+      triggers:
+      - uuid: da47a9b9617f4c22bffa616ac6d1fcb4
+        name: Modem rows missing or below expected count
+        expression: '{$FEX.MODEM.MIN}>0 and (nodata(/FortiExtender by SNMP/fex.modem.rows,12m)=1 or (count(/FortiExtender by SNMP/fex.modem.rows,#2)=2 and
+          max(/FortiExtender by SNMP/fex.modem.rows,#2)<{$FEX.MODEM.MIN}))'
+        priority: WARNING
+        dependencies:
+        - name: FortiExtender SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiExtender by SNMP/fex.uptime,5m)=1
+    tags:
+    - tag: class
+      value: network
+    - tag: vendor
+      value: Fortinet
+    vendor:
+      name: Community
+      version: 7.4-0.1.0
+    macros:
+    - macro: '{$FEX.IF.MATCHES}'
+      value: ^.+$
+      description: Include interface names matching this regular expression.
+    - macro: '{$FEX.LINK.ALERT}'
+      value: '0'
+      description: Set {$FEX.LINK.ALERT:"port1"} to 1 on a host to require port1 up.
+    - macro: '{$FEX.ERRORS.WARN}'
+      value: '1'
+      description: Sustained errors per second in either direction.
+    - macro: '{$FEX.DISCARDS.WARN}'
+      value: '10'
+      description: Sustained discards per second in either direction.
+    - macro: '{$FEX.UTIL.WARN}'
+      value: '90'
+      description: Sustained bandwidth per direction as a percentage of the current nonzero link speed.
+    - macro: '{$FEX.STATE.MIN}'
+      value: '1'
+      description: Minimum expected complete state rows before filters.
+    - macro: '{$FEX.TRAFFIC.MIN}'
+      value: '1'
+      description: Minimum expected complete traffic rows before filters.
+    - macro: '{$FEX.QUALITY.MIN}'
+      value: '1'
+      description: Minimum expected complete quality rows before filters.
+    - macro: '{$FEX.MODEM.MIN}'
+      value: '0'
+      description: Minimum expected modem rows. Set after validating the modem table.
+    valuemaps:
+    - uuid: cb40468560174b13bbe0b6be8915c1ae
+      name: IF-MIB admin
+      mappings:
+      - value: '1'
+        newvalue: Up
+      - value: '2'
+        newvalue: Down
+      - value: '3'
+        newvalue: Testing
+    - uuid: 89d9e630422140738b435751d4fcd6ed
+      name: IF-MIB oper
+      mappings:
+      - value: '1'
+        newvalue: Up
+      - value: '2'
+        newvalue: Down
+      - value: '3'
+        newvalue: Testing
+      - value: '4'
+        newvalue: Unknown
+      - value: '5'
+        newvalue: Dormant
+      - value: '6'
+        newvalue: Not present
+      - value: '7'
+        newvalue: Lower layer down
+    discovery_rules:
+    - uuid: fab78db136224017afd8ac0897816d11
+      name: Port discovery
+      type: DEPENDENT
+      key: fex.state.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fex.state.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.2.2.1.7
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.2.1.2.2.1.8
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 3; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return JSON.stringify(rows);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: 1fffc165df2a43bf9c64bad905cd2278
+        name: Port {#LABEL} • Admin state
+        type: DEPENDENT
+        key: fex.state.admin[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fex.state.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: state
+        - tag: interface
+          value: '{#LABEL}'
+        valuemap:
+          name: IF-MIB admin
+      - uuid: 5ac04dfb8b03479b870238fe4ea3309c
+        name: Port {#LABEL} • Operational state
+        type: DEPENDENT
+        key: fex.state.oper[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fex.state.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.8.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: state
+        - tag: interface
+          value: '{#LABEL}'
+        valuemap:
+          name: IF-MIB oper
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#LABEL}'
+          value: '{$FEX.IF.MATCHES}'
+      trigger_prototypes:
+      - uuid: d5908333ec2e4a009f064235fe3f5da5
+        name: Expected interface {#LABEL} is down
+        expression: '{$FEX.LINK.ALERT:"{#LABEL}"}=1 and count(/FortiExtender by SNMP/fex.state.oper[{#SNMPINDEX}],4m,"eq",2)>=3 and count(/FortiExtender
+          by SNMP/fex.state.oper[{#SNMPINDEX}],4m,"ne",2)=0 and count(/FortiExtender by SNMP/fex.state.admin[{#SNMPINDEX}],4m,"eq",1)>=3 and count(/FortiExtender
+          by SNMP/fex.state.admin[{#SNMPINDEX}],4m,"ne",1)=0 and nodata(/FortiExtender by SNMP/fex.state.oper[{#SNMPINDEX}],2m)=0 and nodata(/FortiExtender
+          by SNMP/fex.state.admin[{#SNMPINDEX}],2m)=0'
+        priority: AVERAGE
+        dependencies:
+        - name: FortiExtender SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiExtender by SNMP/fex.uptime,5m)=1
+    - uuid: 6cda52e718394f6e932e8e201711e7d7
+      name: Bandwidth discovery
+      type: DEPENDENT
+      key: fex.traffic.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fex.traffic.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.31.1.1.1.6
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.2.1.31.1.1.1.10
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.2.1.31.1.1.1.15
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 4; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return JSON.stringify(rows);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: 718248623c9a47d6be565b4c8351ed09
+        name: Bandwidth {#LABEL} • Received
+        type: DEPENDENT
+        key: fex.traffic.rx[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fex.traffic.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: traffic
+        - tag: interface
+          value: '{#LABEL}'
+        units: bps
+      - uuid: d13e2b4e56f448098778e891791a730b
+        name: Bandwidth {#LABEL} • Sent
+        type: DEPENDENT
+        key: fex.traffic.tx[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fex.traffic.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.10.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: traffic
+        - tag: interface
+          value: '{#LABEL}'
+        units: bps
+      - uuid: a4247cb42c6140009b4446af97ee55df
+        name: Bandwidth {#LABEL} • Speed
+        type: DEPENDENT
+        key: fex.traffic.speed[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fex.traffic.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.15.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '1000000'
+        tags:
+        - tag: component
+          value: traffic
+        - tag: interface
+          value: '{#LABEL}'
+        units: bps
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#LABEL}'
+          value: '{$FEX.IF.MATCHES}'
+      graph_prototypes:
+      - uuid: bf5b50c5289f49dba415a0a26c7d59a5
+        name: FortiExtender bandwidth {#LABEL} (ifIndex {#SNMPINDEX})
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiExtender by SNMP
+            key: fex.traffic.rx[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: 00896B
+          item:
+            host: FortiExtender by SNMP
+            key: fex.traffic.tx[{#SNMPINDEX}]
+      trigger_prototypes:
+      - uuid: 6f010491d7ce4bbe993201f196f70ecd
+        name: High bandwidth on {#LABEL}
+        expression: last(/FortiExtender by SNMP/fex.traffic.speed[{#SNMPINDEX}])>0 and nodata(/FortiExtender by SNMP/fex.traffic.speed[{#SNMPINDEX}],3m)=0
+          and ((count(/FortiExtender by SNMP/fex.traffic.rx[{#SNMPINDEX}],#3)=3 and min(/FortiExtender by SNMP/fex.traffic.rx[{#SNMPINDEX}],#3)>last(/FortiExtender
+          by SNMP/fex.traffic.speed[{#SNMPINDEX}])*{$FEX.UTIL.WARN}/100 and nodata(/FortiExtender by SNMP/fex.traffic.rx[{#SNMPINDEX}],5m)=0) or (count(/FortiExtender
+          by SNMP/fex.traffic.tx[{#SNMPINDEX}],#3)=3 and min(/FortiExtender by SNMP/fex.traffic.tx[{#SNMPINDEX}],#3)>last(/FortiExtender by SNMP/fex.traffic.speed[{#SNMPINDEX}])*{$FEX.UTIL.WARN}/100
+          and nodata(/FortiExtender by SNMP/fex.traffic.tx[{#SNMPINDEX}],5m)=0))
+        priority: WARNING
+        dependencies:
+        - name: FortiExtender SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiExtender by SNMP/fex.uptime,5m)=1
+    - uuid: b30f79125871453b80a13650f8bf330b
+      name: Packet quality discovery
+      type: DEPENDENT
+      key: fex.quality.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fex.quality.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#C0}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.2.1.2.2.1.14
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.2.1.2.2.1.20
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.2.1.2.2.1.13
+        - '0'
+        - '{#C4}'
+        - 1.3.6.1.2.1.2.2.1.19
+        - '0'
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], ok = true;
+              for (var n = 0; n < 5; n++) {
+                  var v = r['{#C' + n + '}'];
+                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
+              }
+              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+          }
+          return JSON.stringify(rows);
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: eb0abce9ae144e74a2582b19de2f8bf3
+        name: Packet quality {#LABEL} • Ingress errors
+        type: DEPENDENT
+        key: fex.quality.rx.errors[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fex.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.14.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      - uuid: e3879506e10d4ca9b3876733e27eaa96
+        name: Packet quality {#LABEL} • Egress errors
+        type: DEPENDENT
+        key: fex.quality.tx.errors[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fex.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.20.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      - uuid: 25a734f2515f43148e0a37e451902c47
+        name: Packet quality {#LABEL} • Ingress discards
+        type: DEPENDENT
+        key: fex.quality.rx.discards[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fex.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.13.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      - uuid: ba8956d854d2460e85bae429ffc24602
+        name: Packet quality {#LABEL} • Egress discards
+        type: DEPENDENT
+        key: fex.quality.tx.discards[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fex.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.19.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#LABEL}'
+          value: '{$FEX.IF.MATCHES}'
+      graph_prototypes:
+      - uuid: 04790eee2cd948a79699a5105e67fe83
+        name: FortiExtender errors and discards {#LABEL} (ifIndex {#SNMPINDEX})
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiExtender by SNMP
+            key: fex.quality.rx.errors[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: 00896B
+          item:
+            host: FortiExtender by SNMP
+            key: fex.quality.tx.errors[{#SNMPINDEX}]
+        - sortorder: '2'
+          color: CE6836
+          item:
+            host: FortiExtender by SNMP
+            key: fex.quality.rx.discards[{#SNMPINDEX}]
+        - sortorder: '3'
+          color: 9551A6
+          item:
+            host: FortiExtender by SNMP
+            key: fex.quality.tx.discards[{#SNMPINDEX}]
+      trigger_prototypes:
+      - uuid: a059f576cd384a3d804683c43ca37ac7
+        name: Sustained errors on {#LABEL}
+        expression: (count(/FortiExtender by SNMP/fex.quality.rx.errors[{#SNMPINDEX}],#3)=3 and min(/FortiExtender by SNMP/fex.quality.rx.errors[{#SNMPINDEX}],#3)>{$FEX.ERRORS.WARN}
+          and nodata(/FortiExtender by SNMP/fex.quality.rx.errors[{#SNMPINDEX}],5m)=0) or (count(/FortiExtender by SNMP/fex.quality.tx.errors[{#SNMPINDEX}],#3)=3
+          and min(/FortiExtender by SNMP/fex.quality.tx.errors[{#SNMPINDEX}],#3)>{$FEX.ERRORS.WARN} and nodata(/FortiExtender by SNMP/fex.quality.tx.errors[{#SNMPINDEX}],5m)=0)
+        priority: WARNING
+        dependencies:
+        - name: FortiExtender SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiExtender by SNMP/fex.uptime,5m)=1
+      - uuid: 3ad5e904d34f43cbab7b6685cf969643
+        name: Sustained discards on {#LABEL}
+        expression: (count(/FortiExtender by SNMP/fex.quality.rx.discards[{#SNMPINDEX}],#3)=3 and min(/FortiExtender by SNMP/fex.quality.rx.discards[{#SNMPINDEX}],#3)>{$FEX.DISCARDS.WARN}
+          and nodata(/FortiExtender by SNMP/fex.quality.rx.discards[{#SNMPINDEX}],5m)=0) or (count(/FortiExtender by SNMP/fex.quality.tx.discards[{#SNMPINDEX}],#3)=3
+          and min(/FortiExtender by SNMP/fex.quality.tx.discards[{#SNMPINDEX}],#3)>{$FEX.DISCARDS.WARN} and nodata(/FortiExtender by SNMP/fex.quality.tx.discards[{#SNMPINDEX}],5m)=0)
+        priority: WARNING
+        dependencies:
+        - name: FortiExtender SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiExtender by SNMP/fex.uptime,5m)=1
+    - uuid: 420233875ee74462838de4fbeca7c6f8
+      name: Modem discovery
+      type: DEPENDENT
+      key: fex.modem.discovery
+      master_item:
+        key: fex.modem.walk
+      lifetime: 30d
+      enabled_lifetime: 1h
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#MODEM}'
+        - 1.3.6.1.4.1.12356.121.21.3.1.1.2
+        - '0'
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var rows = JSON.parse(value), found = [];
+          for (var i = 0; i < rows.length; i++) {
+              var idx = String(rows[i]['{#SNMPINDEX}']);
+              if (/^\d+$/.test(idx) && String(rows[i]['{#MODEM}'] || '').trim()) found.push({'{#SNMPINDEX}':idx});
+          }
+          return JSON.stringify(found);
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: 34b674ec68a84239b5c83c54ea52eaab
+        key: fex.modem.state[{#SNMPINDEX}]
+        name: Modem {#SNMPINDEX} • Connection state
+        type: DEPENDENT
+        master_item:
+          key: fex.modem.walk
+        value_type: CHAR
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.121.21.3.1.1.32.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        history: 14d
+        tags:
+        - tag: component
+          value: modem
+        trends: '0'
+      - uuid: 5da33e6861a34117b19dfb02361a8456
+        key: fex.modem.rssi[{#SNMPINDEX}]
+        name: Modem {#SNMPINDEX} • RSSI
+        type: DEPENDENT
+        master_item:
+          key: fex.modem.walk
+        value_type: FLOAT
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.121.21.3.1.1.22.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: REGEX
+          parameters:
+          - (?i)^\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*(?:dBm)?\s*$
+          - \1
+          error_handler: DISCARD_VALUE
+        history: 14d
+        tags:
+        - tag: component
+          value: modem
+        units: dBm
+      - uuid: f95860ed27034abc9de604b18ce6001e
+        key: fex.modem.rsrp[{#SNMPINDEX}]
+        name: Modem {#SNMPINDEX} • RSRP
+        type: DEPENDENT
+        master_item:
+          key: fex.modem.walk
+        value_type: FLOAT
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.121.21.3.1.1.29.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: REGEX
+          parameters:
+          - (?i)^\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*(?:dBm)?\s*$
+          - \1
+          error_handler: DISCARD_VALUE
+        history: 14d
+        tags:
+        - tag: component
+          value: modem
+        units: dBm
+      - uuid: 0aa7fad1bd954d5a8696a11297af994c
+        key: fex.modem.rsrq[{#SNMPINDEX}]
+        name: Modem {#SNMPINDEX} • RSRQ
+        type: DEPENDENT
+        master_item:
+          key: fex.modem.walk
+        value_type: FLOAT
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.121.21.3.1.1.30.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: REGEX
+          parameters:
+          - (?i)^\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*(?:dB)?\s*$
+          - \1
+          error_handler: DISCARD_VALUE
+        history: 14d
+        tags:
+        - tag: component
+          value: modem
+        units: dB
+      - uuid: 90ada70f5f68439e8a378b71e259a7d7
+        key: fex.modem.sinr[{#SNMPINDEX}]
+        name: Modem {#SNMPINDEX} • SINR
+        type: DEPENDENT
+        master_item:
+          key: fex.modem.walk
+        value_type: FLOAT
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.121.21.3.1.1.28.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: REGEX
+          parameters:
+          - (?i)^\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*(?:dB)?\s*$
+          - \1
+          error_handler: DISCARD_VALUE
+        history: 14d
+        tags:
+        - tag: component
+          value: modem
+        units: dB
+      - uuid: 50c1bcfbe98f4a58bf971326dfe248c1
+        key: fex.modem.reconnects[{#SNMPINDEX}]
+        name: Modem {#SNMPINDEX} • Reconnect count
+        type: DEPENDENT
+        master_item:
+          key: fex.modem.walk
+        value_type: UNSIGNED
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.121.21.3.1.1.33.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        history: 14d
+        tags:
+        - tag: component
+          value: modem
+      - uuid: ea23defbecd5495a81a0a9a377b7059d
+        key: fex.modem.temperature[{#SNMPINDEX}]
+        name: Modem {#SNMPINDEX} • Temperature (raw)
+        type: DEPENDENT
+        master_item:
+          key: fex.modem.walk
+        value_type: CHAR
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.121.21.3.1.1.37.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        history: 14d
+        tags:
+        - tag: component
+          value: modem
+        trends: '0'
+      graph_prototypes:
+      - uuid: 70ca330a59e04bdeb954cdd9fddf035d
+        name: Modem {#SNMPINDEX} received power
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiExtender by SNMP
+            key: fex.modem.rssi[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: 00896B
+          item:
+            host: FortiExtender by SNMP
+            key: fex.modem.rsrp[{#SNMPINDEX}]
+      - uuid: 7ba8f3458e6844c6b21dd20dced88bd6
+        name: Modem {#SNMPINDEX} radio quality
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiExtender by SNMP
+            key: fex.modem.rsrq[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: 00896B
+          item:
+            host: FortiExtender by SNMP
+            key: fex.modem.sinr[{#SNMPINDEX}]
+    dashboards:
+    - uuid: b8cc58dbc26e44e2b54459da9e9c9191
+      name: FortiExtender overview
+      pages:
+      - name: System
+        widgets:
+        - type: item
+          name: Agent uptime
+          x: '0'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiExtender by SNMP
+              key: fex.uptime
+          - type: INTEGER
+            name: show.0
+            value: '2'
+        - type: item
+          name: Modems
+          x: '18'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiExtender by SNMP
+              key: fex.modem.rows
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '0'
+        - type: item
+          name: Interfaces
+          x: '36'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiExtender by SNMP
+              key: fex.state.rows
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '0'
+        - type: item
+          name: Traffic rows
+          x: '54'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiExtender by SNMP
+              key: fex.traffic.rows
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '0'
+        - type: item
+          name: CPU (raw)
+          x: '0'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiExtender by SNMP
+              key: fex.cpu
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '3'
+        - type: item
+          name: Memory (raw)
+          x: '18'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiExtender by SNMP
+              key: fex.memory
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '3'
+        - type: item
+          name: Model
+          x: '36'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiExtender by SNMP
+              key: fex.inventory.model
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '3'
+        - type: item
+          name: Image
+          x: '54'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiExtender by SNMP
+              key: fex.version
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '3'
+      - name: Cellular
+        widgets:
+        - type: graphprototype
+          x: '0'
+          y: '0'
+          width: '72'
+          height: '8'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiExtender by SNMP
+              name: Modem {#SNMPINDEX} received power
+          - type: STRING
+            name: reference
+            value: FEXM0
+          - type: INTEGER
+            name: columns
+            value: '2'
+          - type: INTEGER
+            name: rows
+            value: '1'
+        - type: graphprototype
+          x: '0'
+          y: '8'
+          width: '72'
+          height: '8'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiExtender by SNMP
+              name: Modem {#SNMPINDEX} radio quality
+          - type: STRING
+            name: reference
+            value: FEXM1
+          - type: INTEGER
+            name: columns
+            value: '2'
+          - type: INTEGER
+            name: rows
+            value: '1'
+      - name: Bandwidth
+        widgets:
+        - type: graphprototype
+          x: '0'
+          y: '0'
+          width: '72'
+          height: '15'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiExtender by SNMP
+              name: FortiExtender bandwidth {#LABEL} (ifIndex {#SNMPINDEX})
+          - type: STRING
+            name: reference
+            value: FEXA2
+          - type: INTEGER
+            name: columns
+            value: '2'
+          - type: INTEGER
+            name: rows
+            value: '3'
+      - name: Errors and discards
+        widgets:
+        - type: graphprototype
+          x: '0'
+          y: '0'
+          width: '72'
+          height: '15'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiExtender by SNMP
+              name: FortiExtender errors and discards {#LABEL} (ifIndex {#SNMPINDEX})
+          - type: STRING
+            name: reference
+            value: FEXA3
+          - type: INTEGER
+            name: columns
+            value: '2'
+          - type: INTEGER
+            name: rows
+            value: '3'

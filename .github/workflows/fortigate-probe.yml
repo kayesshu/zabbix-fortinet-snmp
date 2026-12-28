@@ -1,4 +1,4 @@
-name: Check FortiSwitch and FortiGate templates and probes
+name: Check Fortinet templates and probes
 on:
   push:
     branches: [fortigate-probe, main]
@@ -26,7 +26,7 @@ jobs:
           echo "$RUNNER_TEMP/test-agent/usr/sbin" >> "$GITHUB_PATH"
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install -r tests/requirements.txt
-      - name: Check both probes and SNMPv1, v2c and v3 traffic on loopback
+      - name: Check templates, probes and SNMPv1, v2c and v3 traffic on loopback
         run: |
           snmpd --version
           "$RUNNER_TEMP/venv/bin/python" -m unittest discover -s tests -v
@@ -48,3 +48,6 @@ jobs:
           print(result)
           assert not result["differences"]
           PY
+          curl -fsSL --retry 3 'https://raw.githubusercontent.com/librenms/librenms/090611f6c1add1d14bef94d7ad1eeac9e6ee9288/mibs/fortinet/FORTINET-FORTIEXTENDER-MIB' -o "$RUNNER_TEMP/FORTIEXTENDER"
+          test "$(git hash-object "$RUNNER_TEMP/FORTIEXTENDER")" = f51775aa60eb9882d7d39053dcdf41ee59f9f475
+          python3 tools/probe_fortiextender.py --mib-only --mibs "$RUNNER_TEMP/CORE" "$RUNNER_TEMP/FORTIEXTENDER"
