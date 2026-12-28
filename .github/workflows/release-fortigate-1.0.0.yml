@@ -1,0 +1,43 @@
+name: Publish FortiGate standalone 1.0.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-fortigate-1.0.0.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.repository == 'kayesshu/zabbix-fortinet-snmp' && github.event.before == '64bf6a9e02c15a256f1eec1917b407b6ede09d14'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the commit that passed the template tests
+        uses: actions/checkout@v4
+        with:
+          ref: 64bf6a9e02c15a256f1eec1917b407b6ede09d14
+          persist-credentials: false
+      - name: Package the two imports, documentation and tools
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '64bf6a9e02c15a256f1eec1917b407b6ede09d14'
+          grep -Fx '      version: 7.4-1.1.0' templates/fortiswitch.yaml
+          grep -Fx '      version: 7.4-1.0.0' templates/fortigate.yaml
+          git archive --format=zip --prefix=zabbix-fortinet-snmp-fortigate-1.0.0/ -o zabbix-fortinet-snmp-fortigate-1.0.0.zip HEAD
+          unzip -t zabbix-fortinet-snmp-fortigate-1.0.0.zip
+          for file in fortiswitch.yaml fortigate.yaml; do
+            cp "templates/$file" .
+            test "$(grep -c 'inventory_link:' "$file")" = 7
+            unzip -p zabbix-fortinet-snmp-fortigate-1.0.0.zip "*/templates/$file" | cmp - "$file"
+          done
+          sha256sum fortiswitch.yaml fortigate.yaml zabbix-fortinet-snmp-fortigate-1.0.0.zip > SHA256SUMS
+      - name: Publish verified downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create fortigate-v1.0.0 --repo "$GITHUB_REPOSITORY" --target "$(git rev-parse HEAD)" --latest \
+            --title "FortiGate standalone 1.0.0 for Zabbix 7.4" \
+            --notes-file docs/releases/fortigate-1.0.0.md fortiswitch.yaml fortigate.yaml zabbix-fortinet-snmp-fortigate-1.0.0.zip SHA256SUMS
