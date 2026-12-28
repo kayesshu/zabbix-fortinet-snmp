@@ -184,6 +184,8 @@ GROUPS = {
 }
 FORMAT = re.compile(r"^\.?([0-9.]+)\s+=\s*(.*)$")
 ERRORS = [
+    ("invalid privacy protocol", "privacyProtocol"),
+    ("unknown privacy protocol", "privacyProtocol"),
     ("nosuchname", "noSuchName"),
     ("no such instance", "noSuchInstance"),
     ("no such object", "noSuchObject"),
@@ -221,6 +223,9 @@ def read(a, oids, bulk=False):
     args += ["-v", a.version, "-On", "-Oe", "-Ot", "-t", str(a.timeout), "-r", str(a.retries)]
     if a.version == "3":
         args += ["-l", "authPriv"]
+        if a.priv:
+            # Explicit -x makes unsupported protocols fail at client startup.
+            args += ["-x", {"AES128": "AES", "AES256": "AES-256"}[a.priv]]
     args += [a.target] + ["." + oid for oid in query]
     try:
         wait = a.timeout * (a.retries + 1)
@@ -374,6 +379,8 @@ def inventory(a):
     report = {"utc": utc(), "version": a.version, "maxRepetitions": None if legacy else a.repetitions,
               "walkMethod": "GETNEXT" if legacy else "GETBULK",
               "mibAudit": a.audit, "scalars": {}, "groups": {}, "coreCandidate": False}
+    if a.version == "3" and getattr(a, "priv", None):
+        report["privacyProtocol"] = a.priv
     differences = a.audit["differences"] if a.audit else {}
 
     def scalar(name, oid):
@@ -391,7 +398,10 @@ def inventory(a):
     model = scalar("sysObjectID", ID).lstrip(".")
     report["fg90g"] = model == VENDOR["fgt90g"][0] if model else None
     if not model:
-        if all(s in ("timeout", "processTimeout") for s in report["scalars"].values()):
+        if "privacyProtocol" in report["scalars"].values():
+            report["stop"] = ("Net-SNMP rejected the privacy protocol. Check snmpget -h and "
+                              "snmpbulkwalk -h for support on this poller.")
+        elif all(s in ("timeout", "processTimeout") for s in report["scalars"].values()):
             report["stop"] = ("Both standard GETs timed out. Model unknown. Verify target, UDP port, "
                               "poller source, interface SNMP access and community query permissions.")
         else:
@@ -472,7 +482,10 @@ def main():
     p.add_argument("target", nargs="?", help="DNS name or IPv4 address with optional :port")
     p.add_argument("--version", choices=["1", "2", "2c", "3"], default="2c")
     p.add_argument("--ask-community", action="store_true", help="Prompt for the v1 or v2c read community")
-    p.add_argument("--ask-v3", action="store_true", help="Prompt for v3 authPriv credentials (SHA-256, AES-128)")
+    p.add_argument("--ask-v3", action="store_true", help="Prompt for v3 authPriv credentials (SHA-256)")
+    p.add_argument("--priv", "--priv-protocol", choices=("AES128", "AES256"),
+                   type=lambda s: s.upper().replace("AES-", "AES", 1),
+                   help="SNMPv3 privacy protocol. Defaults to AES128 for --ask-v3, otherwise the client profile.")
     p.add_argument("--repetitions", type=int, default=5, choices=range(1, 26))
     p.add_argument("--timeout", type=int, default=3, choices=range(1, 11))
     p.add_argument("--retries", type=int, default=1, choices=range(0, 4))
@@ -484,6 +497,10 @@ def main():
     p.add_argument("--source-ip", type=ipaddress.IPv4Address,
                    help="Local IPv4 for a prompted profile. Defaults to OS routing.")
     a = p.parse_args()
+    if a.priv and (a.version != "3" or a.mib_only):
+        p.error("--priv requires an SNMPv3 query with --version 3.")
+    if a.ask_v3 and not a.priv:
+        a.priv = "AES128"
     if a.version == "2":
         a.version = "2c"
     a.audit = None
@@ -522,12 +539,12 @@ def main():
         if a.ask_v3:
             user = getpass.getpass("SNMPv3 username (hidden): ")
             auth = getpass.getpass("SHA-256 authentication passphrase (hidden): ")
-            priv = getpass.getpass("AES-128 privacy passphrase (hidden): ")
+            priv = getpass.getpass(f"AES-{a.priv[3:]} privacy passphrase (hidden): ")
             if not re.fullmatch(r"[a-zA-Z0-9_.@-]{1,32}", user):
                 p.error("Use a protected profile for other username formats.")
             if not all(re.fullmatch(r"[A-Za-z0-9_@.!%+~:/=-]{8,}", x) for x in (auth, priv)):
                 p.error("Use at least 8 characters and a protected profile for special characters.")
-            config = {"defSecurityName": user, "defAuthType": "SHA-256", "defPrivType": "AES",
+            config = {"defSecurityName": user, "defAuthType": "SHA-256",
                       "defAuthPassphrase": auth, "defPrivPassphrase": priv}
         else:
             secret = getpass.getpass("SNMPv" + a.version + " read community (hidden): ")

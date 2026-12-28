@@ -49,7 +49,7 @@ Check for 17 direct items, 22 rules, zero unsupported checks, current samples an
 
 ## Validation scope
 
-A clean Zabbix 7.4.14 PostgreSQL lab imported and reimported the template alongside the built-in FortiGate template and the separate FortiSwitch release. Accelerated five-second polling against two synthetic v2c agents exercised Counter64 rates, available bandwidth, optional inventory, composite tunnel indexes, a malformed latency value, a dead path and recovery, and a distinct unavailable path. Both profiles had zero unsupported items at the 0.2.0 check with 705 and 106 discovered items. The lab also verified NP7Lite packet rates, IPS severity rates, measured and used bandwidth, and MOS filtering. This was an accelerated functional check. Actual traffic and response times depend on the target. The probe tests include SNMPv3 authPriv on loopback. Full template polling via v3, dashboard rendering, long-term behavior and deployment on physical hardware still need validation. The field probe alone cannot establish those results.
+A clean Zabbix 7.4.14 PostgreSQL lab imported and reimported the template alongside the built-in FortiGate template and the separate FortiSwitch release. Accelerated five-second polling against two synthetic v2c agents exercised Counter64 rates, available bandwidth, optional inventory, composite tunnel indexes, a malformed latency value, a dead path and recovery, and a distinct unavailable path. Both profiles had zero unsupported items at the 0.2.0 check with 705 and 106 discovered items. The lab also verified NP7Lite packet rates, IPS severity rates, measured and used bandwidth, and MOS filtering. This was an accelerated functional check. Actual traffic and response times depend on the target. The probe tests include SNMPv3 authPriv with SHA-256 and both AES-128 and AES-256 on loopback. Full template polling via v3, dashboard rendering, long-term behavior and deployment on physical hardware still need validation. The field probe alone cannot establish those results.
 
 ## Choose the protocol
 
@@ -59,14 +59,15 @@ Run on the polling server using Python 3.9+ and Net-SNMP clients. Supply one man
 |---|---|---|
 | v1 | `--version 1 --ask-community` | GET and GETNEXT via snmpget and snmpwalk. Uses 32-bit interface counters |
 | v2c | `--version 2c --ask-community` | GET and GETBULK via snmpget and snmpbulkwalk. Also accepts `--version 2` |
-| v3 | `--version 3 --ask-v3` | Authenticated and encrypted GET and GETBULK with SHA-256 and AES-128 |
+| v3 | `--version 3 --ask-v3 --priv AES256` | SHA-256 authentication and AES-256 privacy |
+| v3 | `--version 3 --ask-v3 --priv AES128` | SHA-256 authentication and AES-128 privacy (prompted default) |
 
 First run an identity check with the same version and port as Zabbix. Select one command. Replace the documentation address with your private management address.
 
 ```sh
 python3 tools/probe_fortigate.py 192.0.2.1 --version 1 --ask-community --identity-only
 python3 tools/probe_fortigate.py 192.0.2.1 --version 2c --ask-community --identity-only
-python3 tools/probe_fortigate.py 192.0.2.1 --version 3 --ask-v3 --identity-only
+python3 tools/probe_fortigate.py 192.0.2.1 --version 3 --ask-v3 --priv AES256 --identity-only
 ```
 
 This checks only sysUpTime and sysObjectID. A timeout leaves the model unknown. If Zabbix works, check the target interface, version, port, community or user and the source address selected by `ip route get 192.0.2.1`. When Zabbix binds a different local address, append `--source-ip LOCAL_IPV4` to a prompted run. Check the SNMP access view and local-in policy. A v1 response does not imply v2c is enabled.
@@ -76,19 +77,21 @@ This checks only sysUpTime and sysObjectID. A timeout leaves the model unknown. 
 Remove `--identity-only` to query additional read-only scalars and tables after confirming the FG-90G model. Defaults are 5 repetitions for GETBULK, 3 seconds and 1 retry. Each column is walked separately. The optional local MIB check accepts either filename as long as CORE comes first.
 
 ```sh
-python3 tools/probe_fortigate.py 192.0.2.1 --version 3 --ask-v3 \
+python3 tools/probe_fortigate.py 192.0.2.1 --version 3 --ask-v3 --priv AES256 \
   --mibs '/private/FORTINET-CORE-MIB.mib' '/private/FORTINET-FORTIGATE-MIB.mib' \
   > fortigate-report.json
 cat fortigate-report.json
 ```
 
+Match the working Zabbix SNMP interface. The examples use SHA-256 and AES-256. The probe passes `-x AES-256` to both Net-SNMP clients and reports `privacyProtocol` in the JSON. If the client rejects the protocol, check the `-x` options in `snmpget -h` and `snmpbulkwalk -h` on the polling server. Use a Net-SNMP build with AES-256 support. The probe never retries with a weaker algorithm. Without `--ask-v3` or `--priv`, a v3 query uses the privacy protocol in your Net-SNMP profile.
+
 Use a private terminal. Hidden prompts use a temporary mode-0600 Net-SNMP profile. For other credential formats or v3 algorithms, use a protected Net-SNMP authPriv profile and omit the prompt option. Keep credentials out of commands. The automated test exercises all three versions on loopback.
 
 ### Move from v1 to v3
 
-1. Keep the existing poller running. Create a dedicated FortiGate SNMPv3 user with queries enabled, traps disabled unless required, security level auth-priv, SHA-256 and AES-128. Generate distinct strong authentication and privacy passphrases. Restrict SNMP to the management path and authorized poller using the appropriate local-in controls. Trap recipients do not restrict query sources.
+1. Keep the existing poller running. Create a dedicated FortiGate SNMPv3 user with queries enabled, traps disabled unless required, security level auth-priv, SHA-256 and AES-256 where supported by both ends. Generate distinct strong authentication and privacy passphrases. Restrict SNMP to the management path and authorized poller using the appropriate local-in controls. Trap recipients do not restrict query sources.
 2. Run the v3 identity check, then the v3 inventory. Confirm fresh values and complete 64-bit interface counters. V1 and v2c communities are transmitted in clear text, so keep any legacy tests on a trusted network.
-3. Record the current Zabbix host interface settings. On the existing SNMP interface select SNMPv3, authPriv, SHA256 and AES128 with the matching username and secrets. Leave the context empty unless configured. Start with max repetitions 5. Confirm Latest data continues updating and review unsupported items and the queue.
+3. Record the current Zabbix host interface settings. On the existing SNMP interface select SNMPv3, authPriv, SHA256 and the same privacy protocol as the device (AES256 in these examples) with the matching username and secrets. Leave the context empty unless configured. Start with max repetitions 5. Confirm Latest data continues updating and review unsupported items and the queue.
 4. Restore the former interface settings if collection fails. Retire legacy queries only after confirming all monitoring consumers have migrated.
 
 ### Compare MIBs offline

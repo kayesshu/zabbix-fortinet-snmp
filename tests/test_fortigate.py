@@ -137,6 +137,39 @@ class GateTests(unittest.TestCase):
         self.assertEqual(out["groups"]["traffic32"]["complete"], 1)
         self.assertEqual(out["scalars"]["fgSysUpTime"], "requiresV2OrV3")
 
+    def test_v3_privacy_selection(self):
+        for args, selected in (([], None), (["--ask-v3"], "AES"),
+                               (["--ask-v3", "--priv", "aes-256"], "AES-256"),
+                               (["--priv", "AES256"], "AES-256")):
+            argv = ["probe", "localhost", "--version", "3", "--identity-only"] + args
+            result = subprocess.CompletedProcess([], 1, "", "Invalid privacy protocol specified after -3x flag")
+            with patch.object(sys, "argv", argv), patch.object(shutil, "which", return_value="snmpget"), \
+                    patch.object(fg.getpass, "getpass", side_effect=["test", "auth_dummy", "priv_dummy"]) as ask, \
+                    patch.object(subprocess, "run", return_value=result) as run, \
+                    redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(fg.main(), 2)
+            report = json.loads(out.getvalue())
+            self.assertIn("Net-SNMP rejected", report["stop"])
+            if "--ask-v3" in args:
+                self.assertIn("AES-256" if selected == "AES-256" else "AES-128", ask.call_args.args[0])
+            else:
+                ask.assert_not_called()
+            for call in run.call_args_list:
+                cmd = call.args[0]
+                self.assertFalse(any("dummy" in arg for arg in cmd))
+                if selected:
+                    self.assertEqual(cmd[cmd.index("-x") + 1], selected)
+                else:
+                    self.assertNotIn("-x", cmd)
+
+    def test_privacy_requires_v3(self):
+        for version in ("1", "2c"):
+            argv = ["probe", "localhost", "--version", version, "--priv", "AES256"]
+            with patch.object(sys, "argv", argv), redirect_stderr(io.StringIO()) as err, \
+                    self.assertRaises(SystemExit):
+                fg.main()
+            self.assertIn("--priv requires", err.getvalue())
+
     @unittest.skipUnless(all(shutil.which(x) for x in ("snmpd", "snmpget", "snmpwalk", "snmpbulkwalk")),
                          "Install Net-SNMP including the test daemon")
     def test_prompted_versions_on_loopback(self):
@@ -150,7 +183,8 @@ class GateTests(unittest.TestCase):
             config.write_text(
                 f"agentAddress udp:{target}\nsysObjectID .1.3.6.1.4.1.12356.101.1.942\n"
                 f"rocommunity {community} 127.0.0.1\n"
-                f"createUser {user} SHA-256 {auth} AES {priv}\nrouser {user} priv\n")
+                f"createUser {user} SHA-256 {auth} AES {priv}\nrouser {user} priv\n"
+                f"createUser {user}_256 SHA-256 {auth} AES-256 {priv}\nrouser {user}_256 priv\n")
             proc = subprocess.Popen(
                 ["snmpd", "-f", "-Lo", "-C", "-c", str(config), "-p", d + "/pid"],
                 env=dict(os.environ, SNMP_PERSISTENT_DIR=d + "/state", HOME=d, MIBS=""),
@@ -158,11 +192,14 @@ class GateTests(unittest.TestCase):
             try:
                 time.sleep(1)
                 self.assertIsNone(proc.poll())
-                for version in ("1", "2", "3"):
+                for version, aes256 in (("1", False), ("2", False), ("3", False), ("3", True)):
                     argv = ["probe", target, "--version", version, "--timeout", "1",
                             "--retries", "0", "--source-ip", "127.0.0.1"]
                     argv += ["--ask-v3"] if version == "3" else ["--ask-community"]
                     prompts = [user, auth, priv] if version == "3" else [community]
+                    if aes256:
+                        argv += ["--priv", "AES256"]
+                        prompts[0] += "_256"
                     for quick in (True, False):
                         stdout, stderr = io.StringIO(), io.StringIO()
                         with patch.object(sys, "argv", argv + (["--identity-only"] if quick else [])), \
@@ -173,7 +210,9 @@ class GateTests(unittest.TestCase):
                             self.assertFalse(secret in stdout.getvalue() + stderr.getvalue())
                         report = json.loads(stdout.getvalue())
                         self.assertEqual(report["version"], "2c" if version == "2" else version)
-                        self.assertTrue(report["fg90g"], (version, report["scalars"]))
+                        if version == "3":
+                            self.assertEqual(report["privacyProtocol"], "AES256" if aes256 else "AES128")
+                        self.assertTrue(report["fg90g"], (version, aes256, report["scalars"]))
                         if quick:
                             self.assertEqual(code, 0)
                             self.assertEqual(len(report["scalars"]), 2)
