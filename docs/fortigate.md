@@ -1,6 +1,6 @@
 # FortiGate standalone by SNMP for Zabbix 7.4
 
-**0.2.0 · Pilot** · [Coverage and migration from mbdraks](fortigate-comparison.md) · [Download template](https://raw.githubusercontent.com/kayesshu/zabbix-fortinet-snmp/main/templates/fortigate.yaml) · [Capability probe](../tools/probe_fortigate.py) · [Read-only verification SQL](../tools/verify-fortigate.sql)
+**0.3.0 · Pilot** · [Coverage and migration from mbdraks](fortigate-comparison.md) · [Download template](https://raw.githubusercontent.com/kayesshu/zabbix-fortinet-snmp/main/templates/fortigate.yaml) · [Capability probe](../tools/probe_fortigate.py) · [Read-only verification SQL](../tools/verify-fortigate.sql)
 
 One independent template for a directly polled standalone FortiGate with native SNMPv2c or SNMPv3. The pilot targets the FG-90G on FortiOS 7.6.9 with SD-WAN enabled and multi-VDOM mode disabled. The template requires Counter64 support. SNMPv1 is available only in the diagnostic probe. No external scripts or local MIB files are needed for Zabbix polling.
 
@@ -11,6 +11,36 @@ One independent template for a directly polled standalone FortiGate with native 
 3. Link the new template once to an isolated pilot host with its own SNMP interface. Use max repetitions 5 initially. Keep production monitoring intact and exclude the test host from automatic actions. Running both adds temporary polling load.
 4. In **Monitoring → Latest data**, compare the complete row counts to a fresh probe. Check the SD-WAN page against Performance SLA. Allow discovery and at least two subsequent counter readings. Identity runs hourly and contract inventory runs every six hours. For a faster first check, use **Execute now** on the contract walk, allow discovery to finish, then run that walk again to populate the new items.
 5. Check the dashboard and alerts over a busy period. Verify that raw sensor readings, interface direction and units agree with the device. Review all alert thresholds. If needed, disable the pilot host. Do not clear the production template or its history during evaluation.
+
+## Automatic host inventory
+
+Version 0.3.0 uses the existing hourly identity checks to populate seven host inventory fields. It adds four dependent items without adding scheduled SNMP checks. The host's inventory mode controls whether Zabbix writes the fields. Inventory Name is separate from the Zabbix host name and visible name.
+
+| Zabbix field | Item | Source |
+|---|---|---|
+| Name | `fgt.name` | SNMP sysName, when present |
+| Serial number A | `fgt.serial` | Fortinet fnSysSerial |
+| OS (Full details) | `fgt.version` | Original fgSysVersion string, including the build when reported |
+| OS | `fgt.inventory.os` | FortiOS and the parsed three-part version |
+| Vendor | `fgt.inventory.vendor` | Fortinet for a recognized FortiGate model identifier |
+| Type | `fgt.inventory.type` | Firewall for a recognized FortiGate model identifier |
+| Model | `fgt.inventory.model` | FortiGate 90G for sysObjectID `1.3.6.1.4.1.12356.101.1.942` or its fgt90g symbol |
+
+### Upgrade from 0.2.0
+
+1. Check all hosts linked to **FortiGate standalone by SNMP**. A template update affects them all. Save any existing values you want to keep. Automatic inventory can replace those seven fields, and another item owning the same field can block linking or import. Leave asset tags, locations, contacts and notes under site control.
+2. In **Data collection → Templates → Import**, select the new YAML. Enable **Update existing** and **Create new** for items and leave **Delete missing** off. Review the import preview. Keep the existing template linked.
+3. In **Data collection → Hosts**, open the host, select **Inventory → Automatic**, then **Update**. If already automatic, leave it enabled. No server-wide setting or SNMP credential change is needed.
+4. After the server picks up the update, run **Execute now** on the four SNMP items below or allow one hourly cycle. The mapped items accept unchanged readings so that inventory can populate even when the device identity stays the same.
+
+| Item to execute | Key | Inventory fields refreshed |
+|---|---|---|
+| Model object ID | `fgt.objectid` | Vendor, Type, Model |
+| Firmware | `fgt.version` | OS, OS (Full details) |
+| Serial number | `fgt.serial` | Serial number A |
+| Platform and signature inventory raw walk | `fgt.inventory.walk` | Name |
+
+Open **Inventory → Hosts** and select the host. The last result of [verify-fortigate.sql](../tools/verify-fortigate.sql) checks the mode, mapped field count and presence of values without printing serial numbers. Expect `automatic` and seven links. A presence flag alone cannot establish that the current value is fresh. Compare the source items in **Monitoring → Latest data**. Blank input, an unfamiliar version format or an unrecognized model can leave a field unchanged. Only the FG-90G currently has a model name mapping. If you repurpose a host, check for old values. Switching to Manual stops automatic updates across the host.
 
 ## Collection and troubleshooting
 
@@ -32,6 +62,8 @@ The SD-WAN discovery requires the check name, interface, member sequence and sta
 
 The device supplies sensor readings and contract expiry as strings. This pilot uses the hardware alarm flag. It makes no temperature unit guesses and does not generate license countdown alarms. A disk capacity of zero yields no disk items. An empty IPsec table yields no tunnel items. Compare the active-SA count and device inventory independently if tunnels are expected.
 
+If a partial interface walk times out, check `fgt.attributes.walk` first. In a stress test, two accelerated hosts polling one simulator caused timeouts. Some optional alias and description items stayed unsupported after recovery because the simulator supplied no values for those indexes. Verify the raw walk and the individual fields before treating a missing alias as a device outage. These items do not feed automatic host inventory.
+
 ## Alerts and tuning
 
 - The SNMP outage trigger uses five minutes without agent uptime. Other alerts depend on it. CPU and memory warnings default to 90% over three samples. Per-processor load uses `{$FGT.CORE.WARN}` at 95% over three samples.
@@ -48,6 +80,8 @@ mysql --table --database=zabbix < tools/verify-fortigate.sql
 Check for 17 direct items, 22 rules, zero unsupported checks, current samples and expected row counts. A zero value and a missing sample mean different things. Keep hostnames and output private.
 
 ## Validation scope
+
+The 0.3.0 inventory update was imported and reimported in a Zabbix 7.4.14 PostgreSQL lab. Synthetic SNMPv2c polling populated all seven fields in automatic mode, preserved an unrelated asset tag and left a manual host's inventory unchanged. Existing serial and SD-WAN loss item IDs survived the update. Verify the new inventory mappings on a physical SNMPv3 host after import.
 
 A clean Zabbix 7.4.14 PostgreSQL lab imported and reimported the template alongside the built-in FortiGate template and the separate FortiSwitch release. Accelerated five-second polling against two synthetic v2c agents exercised Counter64 rates, available bandwidth, optional inventory, composite tunnel indexes, a malformed latency value, a dead path and recovery, and a distinct unavailable path. Both profiles had zero unsupported items at the 0.2.0 check with 705 and 106 discovered items. The lab also verified NP7Lite packet rates, IPS severity rates, measured and used bandwidth, and MOS filtering. This was an accelerated functional check. Actual traffic and response times depend on the target. The probe tests include SNMPv3 authPriv with SHA-256 and both AES-128 and AES-256 on loopback. Full template polling via v3, dashboard rendering, long-term behavior and deployment on physical hardware still need validation. The field probe alone cannot establish those results.
 

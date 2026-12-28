@@ -1,6 +1,7 @@
 """Regression checks for the single FortiGate template. No credentials or SNMP required."""
 import csv
 import json
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -56,6 +57,38 @@ class GateTemplateTests(unittest.TestCase):
         for name in masters:
             if name.endswith(".walk"):
                 self.assertEqual(ITEMS[name]["history"], "0")
+
+    def test_inventory_links(self):
+        expected = {"fgt.name": "NAME", "fgt.version": "OS_FULL", "fgt.serial": "SERIALNO_A",
+                    "fgt.inventory.type": "TYPE", "fgt.inventory.vendor": "VENDOR",
+                    "fgt.inventory.model": "MODEL", "fgt.inventory.os": "OS"}
+        self.assertEqual({k: i["inventory_link"] for k, i in ITEMS.items() if "inventory_link" in i}, expected)
+        for key in expected:
+            steps = ITEMS[key]["preprocessing"]
+            self.assertTrue(all(step.get("error_handler") == "DISCARD_VALUE" for step in steps))
+            self.assertFalse(any(step["type"].startswith("DISCARD_UNCHANGED") for step in steps))
+        for key in ("fgt.name", "fgt.serial", "fgt.version"):
+            step = ITEMS[key]["preprocessing"][-1]
+            self.assertEqual(step["type"], "MATCHES_REGEX")
+            self.assertIsNone(re.search(step["parameters"][0], "  "))
+
+    def test_inventory_derived_values(self):
+        def derive(key, value):
+            step, = ITEMS["fgt.inventory." + key]["preprocessing"]
+            self.assertEqual(step["type"], "REGEX")
+            pattern, replacement = step["parameters"]
+            match = re.search(pattern, value)
+            return match.expand(replacement) if match else None
+
+        for oid in (VENDOR["fgt90g"][0], "." + VENDOR["fgt90g"][0], "FORTINET-FORTIGATE-MIB::fgt90g"):
+            self.assertEqual(derive("model", oid), "FortiGate 90G")
+            self.assertEqual(derive("type", oid), "Firewall")
+            self.assertEqual(derive("vendor", oid), "Fortinet")
+        self.assertIsNone(derive("model", "1.3.6.1.4.1.12356.101.1.943"))
+        for key in ("type", "vendor", "model"):
+            self.assertIsNone(derive(key, "1.3.6.1.4.1.12356.106.1.1102"))
+        self.assertEqual(derive("os", "v7.6.9,build0000"), "FortiOS 7.6.9")
+        self.assertIsNone(derive("os", "unknown"))
 
     def test_oid_coverage(self):
         body = json.dumps(EXPORT)

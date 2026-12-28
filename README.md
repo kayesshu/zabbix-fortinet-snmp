@@ -1,7 +1,7 @@
 # Fortinet SNMP monitoring for Zabbix 7.4
 
 - **FortiSwitch** · [Stable 1.0.0 downloads](#downloads)
-- **FortiGate standalone** · [0.2.0 pilot YAML](https://raw.githubusercontent.com/kayesshu/zabbix-fortinet-snmp/main/templates/fortigate.yaml) · [Installation and SD-WAN guide](docs/fortigate.md) · [Legacy comparison](docs/fortigate-comparison.md) · [Capability probe](tools/probe_fortigate.py)
+- **FortiGate standalone** · [0.3.0 pilot YAML](https://raw.githubusercontent.com/kayesshu/zabbix-fortinet-snmp/main/templates/fortigate.yaml) · [Installation and SD-WAN guide](docs/fortigate.md) · [Automatic inventory](docs/fortigate.md#automatic-host-inventory) · [Legacy comparison](docs/fortigate-comparison.md) · [Capability probe](tools/probe_fortigate.py)
 
 ## FortiSwitch by SNMP
 
