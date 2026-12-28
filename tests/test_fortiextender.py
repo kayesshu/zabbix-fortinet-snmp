@@ -76,8 +76,8 @@ class ExtenderTests(unittest.TestCase):
     def test_isolation(self):
         self.assertEqual(T["template"], "FortiExtender by SNMP")
         masters = {i["key"] for i in T["items"] if i["type"] == "SNMP_AGENT"}
-        self.assertEqual(len(masters), 8)
-        self.assertEqual(len(T["discovery_rules"]), 4)
+        self.assertEqual(len(masters), 10)
+        self.assertEqual(len(T["discovery_rules"]), 5)
         self.assertEqual({i.get("inventory_link") for i in T["items"] if "inventory_link" in i},
                          {"NAME", "TYPE", "VENDOR", "OS", "OS_FULL", "SERIALNO_A", "MODEL"})
         for obj in T["items"] + T["discovery_rules"] + [
@@ -96,6 +96,46 @@ class ExtenderTests(unittest.TestCase):
         roots = walk["snmp_oid"][5:-1].split(",")
         self.assertEqual(set(roots[1:]), {ext.MODEM + "." + str(n) for n in (2, 32, 22, 29, 30, 28, 33, 37)})
         self.assertEqual(len(T["dashboards"][0]["pages"]), 4)
+        masters = {i["key"]: i for i in T["items"] if i["type"] == "SNMP_AGENT"}
+        for item in masters.values():
+            self.assertLessEqual(len(item["snmp_oid"]), 512)
+        def roots_of(suffix):
+            return set(masters["fex." + suffix + ".walk"]["snmp_oid"][5:-1].split(",")[1:])
+        self.assertEqual(roots_of("modem") | roots_of("details"),
+                         {ext.MODEM + "." + str(n) for n in allowed})
+        self.assertEqual(roots_of("usage"), {ext.USAGE + "." + str(n) for n in ext.DATA.values()})
+        self.assertNotIn(ext.SCALARS["fnSysSerial"][0], roots_of("inventory"))
+        self.assertIn(ext.SCALARS["fextInfoSN"][0], roots_of("inventory"))
+
+    @unittest.skipUnless(shutil.which("node"), "JavaScript checks require Node.js")
+    def test_discovery_fallbacks(self):
+        def discover(group, rows):
+            d = next(d for d in T["discovery_rules"] if d["key"] == "fex." + group + ".discovery")
+            counter = next(i for i in T["items"] if i["key"] == "fex." + group + ".rows")
+            js = d["preprocessing"][1]["parameters"][0]
+            count = counter["preprocessing"][1]["parameters"][0]
+            self.assertEqual(d["preprocessing"][0], counter["preprocessing"][0])
+            self.assertEqual(js.replace("JSON.stringify(rows)", "rows.length"), count)
+            code = "const run = function(value) {" + js + "}; console.log(run(JSON.stringify(" + json.dumps(rows) + ")));"
+            return json.loads(subprocess.check_output(["node", "-e", code], text=True))
+
+        states = [{"{#SNMPINDEX}": str(i), "{#IFADMINSTATUS}": "1", "{#IFOPERSTATUS}": "2"}
+                  for i in range(1, 10)]
+        states[0]["{#IFDESCR}"] = "description"
+        states[1].update({"{#IFNAME}": "name", "{#IFDESCR}": "other"})
+        found = discover("state", states + [{"{#SNMPINDEX}": "10", "{#IFADMINSTATUS}": "1"}])
+        self.assertEqual(len(found), 9)
+        self.assertEqual([r["{#LABEL}"] for r in found[:3]], ["description", "name", "ifIndex 3"])
+        low = {"{#IFINOCTETS}": "0", "{#IFOUTOCTETS}": "14", "{#IFSPEED}": "1000000000"}
+        high = {"{#IFHCINOCTETS}": "10000000000000000", "{#IFHCOUTOCTETS}": "4", "{#IFHIGHSPEED}": "1000"}
+        found = discover("traffic", [dict(states[0], **low), {**states[1], **low, **high},
+                                     {**states[2], "{#IFHCINOCTETS}": "21", "{#IFOUTOCTETS}": "44"},
+                                     {**states[3], "{#IFINOCTETS}": "1", "{#IFOUTOCTETS}": "2"}])
+        self.assertEqual([r["{#WIDTH}"] for r in found], ["32", "64", "32"])
+        self.assertEqual([r["{#SCALE}"] for r in found], ["1", "1000000", "1"])
+        self.assertEqual(found[0]["{#RXOID}"], ext.STANDARD["ifInOctets"])
+        self.assertEqual(found[1]["{#TXOID}"], ext.STANDARD["ifHCOutOctets"])
+        self.assertEqual(discover("traffic", states), [])
 
     def test_traffic_pairs(self):
         data = {"ifHCInOctets": {"1": "Counter64: 0", "2": "Counter64: 4"},

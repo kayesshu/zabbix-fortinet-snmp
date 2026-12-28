@@ -49,7 +49,7 @@ zabbix_export:
     - uuid: 27c3078ed2c84427aee78f2297c1be66
       name: Port raw walk
       type: SNMP_AGENT
-      snmp_oid: walk[1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.7,1.3.6.1.2.1.2.2.1.8]
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.2,1.3.6.1.2.1.2.2.1.7,1.3.6.1.2.1.2.2.1.8]
       key: fex.state.walk
       delay: 1m
       history: '0'
@@ -68,28 +68,37 @@ zabbix_export:
       preprocessing:
       - type: SNMP_WALK_TO_JSON
         parameters:
-        - '{#C0}'
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
         - 1.3.6.1.2.1.31.1.1.1.1
         - '0'
-        - '{#C1}'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFADMINSTATUS}'
         - 1.3.6.1.2.1.2.2.1.7
         - '0'
-        - '{#C2}'
+        - '{#IFOPERSTATUS}'
         - 1.3.6.1.2.1.2.2.1.8
         - '0'
+        error_handler: DISCARD_VALUE
       - type: JAVASCRIPT
         parameters:
         - |-
           var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
           for (var i = 0; i < input.length; i++) {
-              var r = input[i], ok = true;
-              for (var n = 0; n < 3; n++) {
-                  var v = r['{#C' + n + '}'];
-                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
-              }
-              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              if (!(valid(r['{#IFADMINSTATUS}']) && valid(r['{#IFOPERSTATUS}']))) continue;
+              rows.push(row);
           }
           return rows.length;
+        error_handler: DISCARD_VALUE
       tags:
       - tag: component
         value: collection
@@ -106,9 +115,9 @@ zabbix_export:
     - uuid: bc093f49fe6f42c0931c55435d3d1259
       name: Bandwidth raw walk
       type: SNMP_AGENT
-      snmp_oid: walk[1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.31.1.1.1.6,1.3.6.1.2.1.31.1.1.1.10,1.3.6.1.2.1.31.1.1.1.15]
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.2,1.3.6.1.2.1.31.1.1.1.6,1.3.6.1.2.1.31.1.1.1.10,1.3.6.1.2.1.2.2.1.10,1.3.6.1.2.1.2.2.1.16,1.3.6.1.2.1.31.1.1.1.15,1.3.6.1.2.1.2.2.1.5]
       key: fex.traffic.walk
-      delay: 1m
+      delay: '{$FEX.TRAFFIC.INTERVAL}'
       history: '0'
       value_type: TEXT
       tags:
@@ -125,31 +134,56 @@ zabbix_export:
       preprocessing:
       - type: SNMP_WALK_TO_JSON
         parameters:
-        - '{#C0}'
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
         - 1.3.6.1.2.1.31.1.1.1.1
         - '0'
-        - '{#C1}'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFHCINOCTETS}'
         - 1.3.6.1.2.1.31.1.1.1.6
         - '0'
-        - '{#C2}'
+        - '{#IFHCOUTOCTETS}'
         - 1.3.6.1.2.1.31.1.1.1.10
         - '0'
-        - '{#C3}'
+        - '{#IFINOCTETS}'
+        - 1.3.6.1.2.1.2.2.1.10
+        - '0'
+        - '{#IFOUTOCTETS}'
+        - 1.3.6.1.2.1.2.2.1.16
+        - '0'
+        - '{#IFHIGHSPEED}'
         - 1.3.6.1.2.1.31.1.1.1.15
         - '0'
+        - '{#IFSPEED}'
+        - 1.3.6.1.2.1.2.2.1.5
+        - '0'
+        error_handler: DISCARD_VALUE
       - type: JAVASCRIPT
         parameters:
         - |-
           var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
           for (var i = 0; i < input.length; i++) {
-              var r = input[i], ok = true;
-              for (var n = 0; n < 4; n++) {
-                  var v = r['{#C' + n + '}'];
-                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
-              }
-              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              var hc = valid(r['{#IFHCINOCTETS}']) && valid(r['{#IFHCOUTOCTETS}']);
+              if (!hc && !(valid(r['{#IFINOCTETS}']) && valid(r['{#IFOUTOCTETS}']))) continue;
+              var high = valid(r['{#IFHIGHSPEED}']) && (Number(r['{#IFHIGHSPEED}']) > 0 || !valid(r['{#IFSPEED}']));
+              row['{#RXOID}'] = hc ? '1.3.6.1.2.1.31.1.1.1.6' : '1.3.6.1.2.1.2.2.1.10';
+              row['{#TXOID}'] = hc ? '1.3.6.1.2.1.31.1.1.1.10' : '1.3.6.1.2.1.2.2.1.16';
+              row['{#SPEEDOID}'] = high ? '1.3.6.1.2.1.31.1.1.1.15' : '1.3.6.1.2.1.2.2.1.5';
+              row['{#SCALE}'] = high ? '1000000' : '1';
+              row['{#WIDTH}'] = hc ? '64' : '32';
+              rows.push(row);
           }
           return rows.length;
+        error_handler: DISCARD_VALUE
       tags:
       - tag: component
         value: collection
@@ -157,8 +191,8 @@ zabbix_export:
       triggers:
       - uuid: bce6f8440c7a481daf6072bfcde6097c
         name: Bandwidth data missing or below expected count
-        expression: nodata(/FortiExtender by SNMP/fex.traffic.rows,12m)=1 or (count(/FortiExtender by SNMP/fex.traffic.rows,#2)=2 and max(/FortiExtender
-          by SNMP/fex.traffic.rows,#2)<{$FEX.TRAFFIC.MIN})
+        expression: '{$FEX.TRAFFIC.MIN}>0 and (nodata(/FortiExtender by SNMP/fex.traffic.rows,12m)=1 or (count(/FortiExtender by SNMP/fex.traffic.rows,#2)=2
+          and max(/FortiExtender by SNMP/fex.traffic.rows,#2)<{$FEX.TRAFFIC.MIN}))'
         priority: WARNING
         dependencies:
         - name: FortiExtender SNMP uptime missing for 5 minutes
@@ -166,7 +200,7 @@ zabbix_export:
     - uuid: 60abc187d04e4f5594a5dc301d8f3dad
       name: Packet quality raw walk
       type: SNMP_AGENT
-      snmp_oid: walk[1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.14,1.3.6.1.2.1.2.2.1.20,1.3.6.1.2.1.2.2.1.13,1.3.6.1.2.1.2.2.1.19]
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.2,1.3.6.1.2.1.2.2.1.14,1.3.6.1.2.1.2.2.1.20,1.3.6.1.2.1.2.2.1.13,1.3.6.1.2.1.2.2.1.19]
       key: fex.quality.walk
       delay: 1m
       history: '0'
@@ -185,34 +219,43 @@ zabbix_export:
       preprocessing:
       - type: SNMP_WALK_TO_JSON
         parameters:
-        - '{#C0}'
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
         - 1.3.6.1.2.1.31.1.1.1.1
         - '0'
-        - '{#C1}'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFINERRORS}'
         - 1.3.6.1.2.1.2.2.1.14
         - '0'
-        - '{#C2}'
+        - '{#IFOUTERRORS}'
         - 1.3.6.1.2.1.2.2.1.20
         - '0'
-        - '{#C3}'
+        - '{#IFINDISCARDS}'
         - 1.3.6.1.2.1.2.2.1.13
         - '0'
-        - '{#C4}'
+        - '{#IFOUTDISCARDS}'
         - 1.3.6.1.2.1.2.2.1.19
         - '0'
+        error_handler: DISCARD_VALUE
       - type: JAVASCRIPT
         parameters:
         - |-
           var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
           for (var i = 0; i < input.length; i++) {
-              var r = input[i], ok = true;
-              for (var n = 0; n < 5; n++) {
-                  var v = r['{#C' + n + '}'];
-                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
-              }
-              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              if (!(valid(r['{#IFINERRORS}']) && valid(r['{#IFOUTERRORS}']) && valid(r['{#IFINDISCARDS}']) && valid(r['{#IFOUTDISCARDS}']))) continue;
+              rows.push(row);
           }
           return rows.length;
+        error_handler: DISCARD_VALUE
       tags:
       - tag: component
         value: collection
@@ -231,7 +274,7 @@ zabbix_export:
       type: SNMP_AGENT
       key: fex.inventory.walk
       delay: 1h
-      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.2.1.1.5,1.3.6.1.4.1.12356.100.1.1.1,1.3.6.1.4.1.12356.121.21.1.1.1,1.3.6.1.4.1.12356.121.21.1.1.3,1.3.6.1.4.1.12356.121.21.1.1.5,1.3.6.1.4.1.12356.121.21.1.1.9]
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.2.1.1.5,1.3.6.1.4.1.12356.121.21.1.1.1,1.3.6.1.4.1.12356.121.21.1.1.3,1.3.6.1.4.1.12356.121.21.1.1.5,1.3.6.1.4.1.12356.121.21.1.1.9]
       history: '0'
       trends: '0'
       value_type: TEXT
@@ -269,30 +312,14 @@ zabbix_export:
         key: fex.inventory.walk
       value_type: CHAR
       preprocessing:
-      - type: SNMP_WALK_TO_JSON
+      - type: SNMP_WALK_VALUE
         parameters:
-        - '{#C0}'
-        - 1.3.6.1.4.1.12356.121.21.1.1.5
-        - '0'
-        - '{#C1}'
-        - 1.3.6.1.4.1.12356.100.1.1.1
-        - '0'
-        - '{#KEEP}'
-        - 1.3.6.1.2.1.1.2
+        - 1.3.6.1.4.1.12356.121.21.1.1.5.0
         - '0'
         error_handler: DISCARD_VALUE
-      - type: JAVASCRIPT
+      - type: NOT_MATCHES_REGEX
         parameters:
-        - |-
-          var rows = JSON.parse(value);
-          for (var i = 0; i < rows.length; i++) {
-              if (String(rows[i]['{#SNMPINDEX}']) !== '0') continue;
-              for (var n = 0; n < 2; n++) {
-                  var s = String(rows[i]['{#C' + n + '}'] || '').trim();
-                  if (s && !/^(?:unknown|none|n\/a|0+|no such .*)$/i.test(s)) return s;
-              }
-          }
-          return null;
+        - (?i)^\s*(?:unknown|none|n/a|0+|no such .*)?\s*$
         error_handler: DISCARD_VALUE
       history: 14d
       tags:
@@ -564,6 +591,65 @@ zabbix_export:
         dependencies:
         - name: FortiExtender SNMP uptime missing for 5 minutes
           expression: nodata(/FortiExtender by SNMP/fex.uptime,5m)=1
+    - uuid: d19b64bba390495aae288d4f402f96c0
+      name: Modem details raw walk
+      type: SNMP_AGENT
+      key: fex.details.walk
+      delay: 2m
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.4.1.12356.121.21.3.1.1.7,1.3.6.1.4.1.12356.121.21.3.1.1.16,1.3.6.1.4.1.12356.121.21.3.1.1.26,1.3.6.1.4.1.12356.121.21.3.1.1.27,1.3.6.1.4.1.12356.121.21.3.1.1.35,1.3.6.1.4.1.12356.121.21.3.1.1.38,1.3.6.1.4.1.12356.121.21.3.1.1.39,1.3.6.1.4.1.12356.121.21.3.1.1.23]
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 07b6f31c27f64906b61ef669d2044d41
+      name: Data usage raw walk
+      type: SNMP_AGENT
+      key: fex.usage.walk
+      delay: 5m
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.4.1.12356.121.21.3.3.1.2,1.3.6.1.4.1.12356.121.21.3.3.1.3,1.3.6.1.4.1.12356.121.21.3.3.1.6,1.3.6.1.4.1.12356.121.21.3.3.1.7,1.3.6.1.4.1.12356.121.21.3.3.1.8,1.3.6.1.4.1.12356.121.21.3.3.1.9]
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 799f6c3634ba437c88112a22189b1d30
+      key: fex.usage.rows
+      name: Discovered data usage rows
+      type: DEPENDENT
+      master_item:
+        key: fex.usage.walk
+      value_type: UNSIGNED
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#MODEM}'
+        - 1.3.6.1.4.1.12356.121.21.3.3.1.2
+        - '0'
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var rows = JSON.parse(value), found = [];
+          for (var i = 0; i < rows.length; i++) {
+              var idx = String(rows[i]['{#SNMPINDEX}']);
+              if (/^\d+$/.test(idx) && String(rows[i]['{#MODEM}'] || '').trim()) found.push({'{#SNMPINDEX}':idx});
+          }
+          return JSON.stringify(found);
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - return JSON.parse(value).length;
+        error_handler: DISCARD_VALUE
+      history: 14d
+      tags:
+      - tag: component
+        value: usage
     tags:
     - tag: class
       value: network
@@ -571,7 +657,7 @@ zabbix_export:
       value: Fortinet
     vendor:
       name: Community
-      version: 7.4-0.1.0
+      version: 7.4-0.2.0
     macros:
     - macro: '{$FEX.IF.MATCHES}'
       value: ^.+$
@@ -592,14 +678,17 @@ zabbix_export:
       value: '1'
       description: Minimum expected complete state rows before filters.
     - macro: '{$FEX.TRAFFIC.MIN}'
-      value: '1'
-      description: Minimum expected complete traffic rows before filters.
+      value: '0'
+      description: Set to the number of required counter pairs after checking the device. Zero disables the collection alert.
     - macro: '{$FEX.QUALITY.MIN}'
       value: '1'
       description: Minimum expected complete quality rows before filters.
     - macro: '{$FEX.MODEM.MIN}'
       value: '0'
       description: Minimum expected modem rows. Set after validating the modem table.
+    - macro: '{$FEX.TRAFFIC.INTERVAL}'
+      value: 15s
+      description: Short interval for 32-bit octet counters. Consider 1m on systems where all counters are 64-bit.
     valuemaps:
     - uuid: cb40468560174b13bbe0b6be8915c1ae
       name: IF-MIB admin
@@ -640,28 +729,37 @@ zabbix_export:
       preprocessing:
       - type: SNMP_WALK_TO_JSON
         parameters:
-        - '{#C0}'
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
         - 1.3.6.1.2.1.31.1.1.1.1
         - '0'
-        - '{#C1}'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFADMINSTATUS}'
         - 1.3.6.1.2.1.2.2.1.7
         - '0'
-        - '{#C2}'
+        - '{#IFOPERSTATUS}'
         - 1.3.6.1.2.1.2.2.1.8
         - '0'
+        error_handler: DISCARD_VALUE
       - type: JAVASCRIPT
         parameters:
         - |-
           var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
           for (var i = 0; i < input.length; i++) {
-              var r = input[i], ok = true;
-              for (var n = 0; n < 3; n++) {
-                  var v = r['{#C' + n + '}'];
-                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
-              }
-              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              if (!(valid(r['{#IFADMINSTATUS}']) && valid(r['{#IFOPERSTATUS}']))) continue;
+              rows.push(row);
           }
           return JSON.stringify(rows);
+        error_handler: DISCARD_VALUE
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
         - 1h
@@ -736,31 +834,56 @@ zabbix_export:
       preprocessing:
       - type: SNMP_WALK_TO_JSON
         parameters:
-        - '{#C0}'
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
         - 1.3.6.1.2.1.31.1.1.1.1
         - '0'
-        - '{#C1}'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFHCINOCTETS}'
         - 1.3.6.1.2.1.31.1.1.1.6
         - '0'
-        - '{#C2}'
+        - '{#IFHCOUTOCTETS}'
         - 1.3.6.1.2.1.31.1.1.1.10
         - '0'
-        - '{#C3}'
+        - '{#IFINOCTETS}'
+        - 1.3.6.1.2.1.2.2.1.10
+        - '0'
+        - '{#IFOUTOCTETS}'
+        - 1.3.6.1.2.1.2.2.1.16
+        - '0'
+        - '{#IFHIGHSPEED}'
         - 1.3.6.1.2.1.31.1.1.1.15
         - '0'
+        - '{#IFSPEED}'
+        - 1.3.6.1.2.1.2.2.1.5
+        - '0'
+        error_handler: DISCARD_VALUE
       - type: JAVASCRIPT
         parameters:
         - |-
           var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
           for (var i = 0; i < input.length; i++) {
-              var r = input[i], ok = true;
-              for (var n = 0; n < 4; n++) {
-                  var v = r['{#C' + n + '}'];
-                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
-              }
-              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              var hc = valid(r['{#IFHCINOCTETS}']) && valid(r['{#IFHCOUTOCTETS}']);
+              if (!hc && !(valid(r['{#IFINOCTETS}']) && valid(r['{#IFOUTOCTETS}']))) continue;
+              var high = valid(r['{#IFHIGHSPEED}']) && (Number(r['{#IFHIGHSPEED}']) > 0 || !valid(r['{#IFSPEED}']));
+              row['{#RXOID}'] = hc ? '1.3.6.1.2.1.31.1.1.1.6' : '1.3.6.1.2.1.2.2.1.10';
+              row['{#TXOID}'] = hc ? '1.3.6.1.2.1.31.1.1.1.10' : '1.3.6.1.2.1.2.2.1.16';
+              row['{#SPEEDOID}'] = high ? '1.3.6.1.2.1.31.1.1.1.15' : '1.3.6.1.2.1.2.2.1.5';
+              row['{#SCALE}'] = high ? '1000000' : '1';
+              row['{#WIDTH}'] = hc ? '64' : '32';
+              rows.push(row);
           }
           return JSON.stringify(rows);
+        error_handler: DISCARD_VALUE
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
         - 1h
@@ -776,7 +899,7 @@ zabbix_export:
         preprocessing:
         - type: SNMP_WALK_VALUE
           parameters:
-          - 1.3.6.1.2.1.31.1.1.1.6.{#SNMPINDEX}
+          - '{#RXOID}.{#SNMPINDEX}'
           - '0'
           error_handler: DISCARD_VALUE
         - type: CHANGE_PER_SECOND
@@ -788,7 +911,10 @@ zabbix_export:
           value: traffic
         - tag: interface
           value: '{#LABEL}'
+        - tag: counter-bits
+          value: '{#WIDTH}'
         units: bps
+        description: Octet counter converted to bits per second. A counter reset or wrap can cause a gap. Check the counter-bits tag.
       - uuid: d13e2b4e56f448098778e891791a730b
         name: Bandwidth {#LABEL} • Sent
         type: DEPENDENT
@@ -800,7 +926,7 @@ zabbix_export:
         preprocessing:
         - type: SNMP_WALK_VALUE
           parameters:
-          - 1.3.6.1.2.1.31.1.1.1.10.{#SNMPINDEX}
+          - '{#TXOID}.{#SNMPINDEX}'
           - '0'
           error_handler: DISCARD_VALUE
         - type: CHANGE_PER_SECOND
@@ -812,7 +938,10 @@ zabbix_export:
           value: traffic
         - tag: interface
           value: '{#LABEL}'
+        - tag: counter-bits
+          value: '{#WIDTH}'
         units: bps
+        description: Octet counter converted to bits per second. A counter reset or wrap can cause a gap. Check the counter-bits tag.
       - uuid: a4247cb42c6140009b4446af97ee55df
         name: Bandwidth {#LABEL} • Speed
         type: DEPENDENT
@@ -824,12 +953,12 @@ zabbix_export:
         preprocessing:
         - type: SNMP_WALK_VALUE
           parameters:
-          - 1.3.6.1.2.1.31.1.1.1.15.{#SNMPINDEX}
+          - '{#SPEEDOID}.{#SNMPINDEX}'
           - '0'
           error_handler: DISCARD_VALUE
         - type: MULTIPLIER
           parameters:
-          - '1000000'
+          - '{#SCALE}'
         tags:
         - tag: component
           value: traffic
@@ -879,34 +1008,43 @@ zabbix_export:
       preprocessing:
       - type: SNMP_WALK_TO_JSON
         parameters:
-        - '{#C0}'
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
         - 1.3.6.1.2.1.31.1.1.1.1
         - '0'
-        - '{#C1}'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFINERRORS}'
         - 1.3.6.1.2.1.2.2.1.14
         - '0'
-        - '{#C2}'
+        - '{#IFOUTERRORS}'
         - 1.3.6.1.2.1.2.2.1.20
         - '0'
-        - '{#C3}'
+        - '{#IFINDISCARDS}'
         - 1.3.6.1.2.1.2.2.1.13
         - '0'
-        - '{#C4}'
+        - '{#IFOUTDISCARDS}'
         - 1.3.6.1.2.1.2.2.1.19
         - '0'
+        error_handler: DISCARD_VALUE
       - type: JAVASCRIPT
         parameters:
         - |-
           var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
           for (var i = 0; i < input.length; i++) {
-              var r = input[i], ok = true;
-              for (var n = 0; n < 5; n++) {
-                  var v = r['{#C' + n + '}'];
-                  if (typeof v === 'undefined' || v === null || String(v).length === 0) { ok = false; break; }
-              }
-              if (ok) { rows.push({'{#SNMPINDEX}': r['{#SNMPINDEX}'], '{#LABEL}': r['{#C0}']}); }
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              if (!(valid(r['{#IFINERRORS}']) && valid(r['{#IFOUTERRORS}']) && valid(r['{#IFINDISCARDS}']) && valid(r['{#IFOUTDISCARDS}']))) continue;
+              rows.push(row);
           }
           return JSON.stringify(rows);
+        error_handler: DISCARD_VALUE
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
         - 1h
@@ -1220,6 +1358,154 @@ zabbix_export:
         - tag: component
           value: modem
         trends: '0'
+      - uuid: 408d71b655424730921db43c31a6a0fd
+        key: fex.modem.slot[{#SNMPINDEX}]
+        name: Modem {#SNMPINDEX} • SIM slot
+        type: DEPENDENT
+        master_item:
+          key: fex.details.walk
+        value_type: CHAR
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.121.21.3.1.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        history: 14d
+        tags:
+        - tag: component
+          value: modem
+        trends: '0'
+      - uuid: 6c6ff2c762964cedb7bab11ff674e7ae
+        key: fex.modem.service[{#SNMPINDEX}]
+        name: Modem {#SNMPINDEX} • Service
+        type: DEPENDENT
+        master_item:
+          key: fex.details.walk
+        value_type: CHAR
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.121.21.3.1.1.16.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        history: 14d
+        tags:
+        - tag: component
+          value: modem
+        trends: '0'
+      - uuid: 1628b5f0bdc848d4bba2d2de8374b7f9
+        key: fex.modem.band[{#SNMPINDEX}]
+        name: Modem {#SNMPINDEX} • Band
+        type: DEPENDENT
+        master_item:
+          key: fex.details.walk
+        value_type: CHAR
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.121.21.3.1.1.26.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        history: 14d
+        tags:
+        - tag: component
+          value: modem
+        trends: '0'
+      - uuid: 5f4756805f0a4a15a95daca0c178ad5e
+        key: fex.modem.bandwidth[{#SNMPINDEX}]
+        name: Modem {#SNMPINDEX} • Channel bandwidth (raw)
+        type: DEPENDENT
+        master_item:
+          key: fex.details.walk
+        value_type: CHAR
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.121.21.3.1.1.27.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        history: 14d
+        tags:
+        - tag: component
+          value: modem
+        trends: '0'
+      - uuid: 6665fa9026744283a0854177138fe30b
+        key: fex.modem.uptime[{#SNMPINDEX}]
+        name: Modem {#SNMPINDEX} • Uptime (raw)
+        type: DEPENDENT
+        master_item:
+          key: fex.details.walk
+        value_type: CHAR
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.121.21.3.1.1.35.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        history: 14d
+        tags:
+        - tag: component
+          value: modem
+        trends: '0'
+      - uuid: fe66938d60464c47aaee2eccc5770ffd
+        key: fex.modem.activation[{#SNMPINDEX}]
+        name: Modem {#SNMPINDEX} • Activation state
+        type: DEPENDENT
+        master_item:
+          key: fex.details.walk
+        value_type: CHAR
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.121.21.3.1.1.38.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        history: 14d
+        tags:
+        - tag: component
+          value: modem
+        trends: '0'
+      - uuid: c9bdb24fbc534cc9bff67f1af5757dfd
+        key: fex.modem.roaming[{#SNMPINDEX}]
+        name: Modem {#SNMPINDEX} • Roaming state
+        type: DEPENDENT
+        master_item:
+          key: fex.details.walk
+        value_type: CHAR
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.121.21.3.1.1.39.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        history: 14d
+        tags:
+        - tag: component
+          value: modem
+        trends: '0'
+      - uuid: 2e90248b54c0475693147258dbf1c47f
+        key: fex.modem.strength[{#SNMPINDEX}]
+        name: Modem {#SNMPINDEX} • Signal strength (raw)
+        type: DEPENDENT
+        master_item:
+          key: fex.details.walk
+        value_type: FLOAT
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.121.21.3.1.1.23.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: REGEX
+          parameters:
+          - ^\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*$
+          - \1
+          error_handler: DISCARD_VALUE
+        history: 14d
+        tags:
+        - tag: component
+          value: modem
       graph_prototypes:
       - uuid: 70ca330a59e04bdeb954cdd9fddf035d
         name: Modem {#SNMPINDEX} received power
@@ -1247,6 +1533,140 @@ zabbix_export:
           item:
             host: FortiExtender by SNMP
             key: fex.modem.sinr[{#SNMPINDEX}]
+    - uuid: 522e88bbd35c473194acff14c997f776
+      name: Data usage discovery
+      type: DEPENDENT
+      key: fex.usage.discovery
+      master_item:
+        key: fex.usage.walk
+      lifetime: 30d
+      enabled_lifetime: 1h
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#MODEM}'
+        - 1.3.6.1.4.1.12356.121.21.3.3.1.2
+        - '0'
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var rows = JSON.parse(value), found = [];
+          for (var i = 0; i < rows.length; i++) {
+              var idx = String(rows[i]['{#SNMPINDEX}']);
+              if (/^\d+$/.test(idx) && String(rows[i]['{#MODEM}'] || '').trim()) found.push({'{#SNMPINDEX}':idx});
+          }
+          return JSON.stringify(found);
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: 182cbcc93134436f8e126cbadfc982a9
+        key: fex.usage.slot[{#SNMPINDEX}]
+        name: Usage row {#SNMPINDEX} • SIM slot
+        type: DEPENDENT
+        master_item:
+          key: fex.usage.walk
+        value_type: UNSIGNED
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.121.21.3.3.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MATCHES_REGEX
+          parameters:
+          - ^[0-9]+$
+          error_handler: DISCARD_VALUE
+        history: 14d
+        tags:
+        - tag: component
+          value: usage
+      - uuid: 1e59c1001341440180ac0ae4a7ffd6f9
+        key: fex.usage.mb[{#SNMPINDEX}]
+        name: Usage row {#SNMPINDEX} • Data used
+        type: DEPENDENT
+        master_item:
+          key: fex.usage.walk
+        value_type: UNSIGNED
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.121.21.3.3.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MATCHES_REGEX
+          parameters:
+          - ^[0-9]+$
+          error_handler: DISCARD_VALUE
+        history: 14d
+        tags:
+        - tag: component
+          value: usage
+        units: '!MB'
+      - uuid: 3530c877cc114976bc08f4673b0e9946
+        key: fex.usage.percent[{#SNMPINDEX}]
+        name: Usage row {#SNMPINDEX} • Data used (%)
+        type: DEPENDENT
+        master_item:
+          key: fex.usage.walk
+        value_type: FLOAT
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.121.21.3.3.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: REGEX
+          parameters:
+          - ^\s*(\d+(?:\.\d+)?)\s*%\s*$
+          - \1
+          error_handler: DISCARD_VALUE
+        history: 14d
+        tags:
+        - tag: component
+          value: usage
+        units: '%'
+      - uuid: 41d8c117593e450e83fdeff5644e31b3
+        key: fex.usage.plan[{#SNMPINDEX}]
+        name: Usage row {#SNMPINDEX} • Data plan (raw)
+        type: DEPENDENT
+        master_item:
+          key: fex.usage.walk
+        value_type: CHAR
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.121.21.3.3.1.8.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        history: 14d
+        tags:
+        - tag: component
+          value: usage
+        trends: '0'
+      - uuid: c9b11fefba0b457b8cabcdaf6e354413
+        key: fex.usage.overage[{#SNMPINDEX}]
+        name: Usage row {#SNMPINDEX} • Overage setting
+        type: DEPENDENT
+        master_item:
+          key: fex.usage.walk
+        value_type: CHAR
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.121.21.3.3.1.9.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        history: 14d
+        tags:
+        - tag: component
+          value: usage
+        trends: '0'
     dashboards:
     - uuid: b8cc58dbc26e44e2b54459da9e9c9191
       name: FortiExtender overview

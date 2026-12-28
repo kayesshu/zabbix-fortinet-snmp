@@ -2,7 +2,7 @@
 -- mysql --table --database=zabbix < tools/verify-fortiextender.sql
 -- The first result is present even when no pilot host is linked.
 SELECT DATABASE() AS selected_db,
-       COUNT(CASE WHEN h.status=3 THEN 1 END) AS templates,
+       COUNT(CASE WHEN h.status=3 AND h.host='FortiExtender by SNMP' THEN 1 END) AS templates,
        COUNT(CASE WHEN h.status=0 AND i.status=0 THEN 1 END) AS active_hosts
 FROM items i JOIN hosts h ON h.hostid=i.hostid
 WHERE i.key_='fex.uptime' AND i.flags=0;
@@ -27,6 +27,32 @@ SELECT h.host, i.key_,
 FROM hosts h JOIN items i ON i.hostid=h.hostid
 WHERE h.status=0 AND i.status=0 AND i.flags=0
   AND i.key_ LIKE 'fex.%.rows'
+ORDER BY h.host,i.key_;
+
+-- Counter widths are tags on discovered RX/TX items. Each direction counts once per interface.
+-- Check for coverage gaps separately from unsupported items.
+SELECT h.host, t.value AS counter_bits,
+       CASE WHEN i.key_ LIKE 'fex.traffic.rx[%]' THEN 'rx' ELSE 'tx' END AS direction,
+       COUNT(*) AS interfaces,
+       SUM(CASE WHEN EXISTS (SELECT 1 FROM history x WHERE x.itemid=i.itemid
+                              AND x.clock>=UNIX_TIMESTAMP()-300) THEN 1 ELSE 0 END) AS fresh_5m
+FROM hosts h JOIN items i ON i.hostid=h.hostid
+JOIN item_tag t ON t.itemid=i.itemid AND t.tag='counter-bits'
+WHERE h.status=0 AND i.status=0 AND i.flags=4 AND i.value_type=0
+  AND (i.key_ LIKE 'fex.traffic.rx[%]' OR i.key_ LIKE 'fex.traffic.tx[%]')
+GROUP BY h.host, t.value, CASE WHEN i.key_ LIKE 'fex.traffic.rx[%]' THEN 'rx' ELSE 'tx' END
+ORDER BY h.host, counter_bits, direction;
+
+-- Usage sample counts only. Avoid publishing plan details or usage totals.
+SELECT h.host,i.key_,
+       CASE WHEN i.value_type=3 THEN
+          (SELECT COUNT(*) FROM history_uint x WHERE x.itemid=i.itemid AND x.clock>=UNIX_TIMESTAMP()-900)
+       ELSE
+          (SELECT COUNT(*) FROM history x WHERE x.itemid=i.itemid AND x.clock>=UNIX_TIMESTAMP()-900)
+       END AS samples_15m
+FROM hosts h JOIN items i ON i.hostid=h.hostid
+WHERE h.status=0 AND i.status=0 AND i.flags=4
+  AND (i.key_ LIKE 'fex.usage.mb[%]' OR i.key_ LIKE 'fex.usage.percent[%]')
 ORDER BY h.host,i.key_;
 
 -- Modem measurements. Empty or unrecognized values are discarded.
