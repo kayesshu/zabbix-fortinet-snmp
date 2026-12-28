@@ -1,0 +1,44 @@
+name: Publish FortiExtender 1.0.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-fortiextender-1.0.0.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.repository == 'kayesshu/zabbix-fortinet-snmp' && github.event.before == 'd8e43f80d713de19f8af565396c34f7f12180b73'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the commit that passed the template tests
+        uses: actions/checkout@v4
+        with:
+          ref: d8e43f80d713de19f8af565396c34f7f12180b73
+          persist-credentials: false
+      - name: Package the three imports, documentation and tools
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'd8e43f80d713de19f8af565396c34f7f12180b73'
+          grep -Fx '      version: 7.4-1.1.0' templates/fortiswitch.yaml
+          grep -Fx '      version: 7.4-1.0.0' templates/fortigate.yaml
+          grep -Fx '      version: 7.4-1.0.0' templates/fortiextender.yaml
+          git archive --format=zip --prefix=zabbix-fortinet-snmp-fortiextender-1.0.0/ -o zabbix-fortinet-snmp-fortiextender-1.0.0.zip HEAD
+          unzip -t zabbix-fortinet-snmp-fortiextender-1.0.0.zip
+          for file in fortiswitch.yaml fortigate.yaml fortiextender.yaml; do
+            cp "templates/$file" .
+            test "$(grep -c 'inventory_link:' "$file")" = 7
+            unzip -p zabbix-fortinet-snmp-fortiextender-1.0.0.zip "*/templates/$file" | cmp - "$file"
+          done
+          sha256sum fortiswitch.yaml fortigate.yaml fortiextender.yaml zabbix-fortinet-snmp-fortiextender-1.0.0.zip > SHA256SUMS
+      - name: Publish verified downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create fortiextender-v1.0.0 --repo "$GITHUB_REPOSITORY" --target "$(git rev-parse HEAD)" --latest \
+            --title "FortiExtender 1.0.0 for Zabbix 7.4" \
+            --notes-file docs/releases/fortiextender-1.0.0.md fortiswitch.yaml fortigate.yaml fortiextender.yaml zabbix-fortinet-snmp-fortiextender-1.0.0.zip SHA256SUMS
