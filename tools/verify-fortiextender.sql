@@ -18,16 +18,39 @@ LEFT JOIN item_rtdata r ON r.itemid=i.itemid
 WHERE h.status=0 AND i.status=0 AND i.key_ LIKE 'fex.%' AND i.flags IN (0,1,4)
 GROUP BY h.host ORDER BY h.host;
 
--- Latest discovery counts. NULL means no sample in 15 minutes.
+-- Check each independent discovery path. A normal runtime state alone does not prove a sample arrived.
+-- NULL count means no stored sample in 15 minutes. A numeric zero means the walk yielded no usable rows.
 SELECT h.host, i.key_,
+       CASE WHEN m.itemid IS NULL THEN 'missing' WHEN m.status<>0 THEN 'disabled'
+            WHEN mr.state IS NULL THEN 'pending' WHEN mr.state=1 THEN 'unsupported'
+            ELSE 'normal' END AS walk_state,
+       CASE WHEN d.itemid IS NULL THEN 'missing' WHEN d.status<>0 THEN 'disabled'
+            WHEN dr.state IS NULL THEN 'pending' WHEN dr.state=1 THEN 'unsupported'
+            ELSE 'normal' END AS discovery_state,
+       CASE WHEN i.status<>0 THEN 'disabled' WHEN r.state IS NULL THEN 'pending'
+            WHEN r.state=1 THEN 'unsupported' ELSE 'normal' END AS count_state,
        (SELECT x.value FROM history_uint x WHERE x.itemid=i.itemid
           AND x.clock>=UNIX_TIMESTAMP()-900 ORDER BY x.clock DESC,x.ns DESC LIMIT 1) AS last_value,
        (SELECT UNIX_TIMESTAMP()-MAX(x.clock) FROM history_uint x WHERE x.itemid=i.itemid
           AND x.clock>=UNIX_TIMESTAMP()-900) AS age_seconds
 FROM hosts h JOIN items i ON i.hostid=h.hostid
-WHERE h.status=0 AND i.status=0 AND i.flags=0
-  AND i.key_ LIKE 'fex.%.rows'
+LEFT JOIN items m ON m.itemid=i.master_itemid
+LEFT JOIN items d ON d.hostid=i.hostid AND d.flags=1 AND d.key_=REPLACE(i.key_,'.rows','.discovery')
+LEFT JOIN item_rtdata mr ON mr.itemid=m.itemid
+LEFT JOIN item_rtdata dr ON dr.itemid=d.itemid
+LEFT JOIN item_rtdata r ON r.itemid=i.itemid
+WHERE h.status=0 AND i.flags=0 AND i.key_ LIKE 'fex.%.rows'
 ORDER BY h.host,i.key_;
+
+-- Inventory comes from two independent hourly checks. Show freshness without printing inventory values.
+SELECT h.host, m.key_ AS source_key, COUNT(*) AS mapped_items,
+       SUM(CASE WHEN i.status=0 AND EXISTS (SELECT 1 FROM history_str x WHERE x.itemid=i.itemid
+            AND x.clock>=UNIX_TIMESTAMP()-7200) THEN 1 ELSE 0 END) AS fresh_2h
+FROM hosts h JOIN items i ON i.hostid=h.hostid
+JOIN items m ON m.itemid=i.master_itemid
+WHERE h.status=0 AND i.flags=0 AND i.inventory_link>0 AND i.value_type=1
+  AND m.key_ IN ('fex.inventory.walk','fex.objectid') AND i.key_ LIKE 'fex.%'
+GROUP BY h.host,m.key_ ORDER BY h.host,m.key_;
 
 -- Counter widths are tags on discovered RX/TX items. Each direction counts once per interface.
 -- Check for coverage gaps separately from unsupported items.

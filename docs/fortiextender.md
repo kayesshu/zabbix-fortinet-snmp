@@ -71,6 +71,16 @@ mysql --table --database=zabbix < tools/verify-fortiextender.sql
 
 Expect 10 direct checks, 5 discovery rules and zero unsupported items. Counts of discovered items depend on the device. Check for stale values or missing modem samples. Only set `{$FEX.MODEM.MIN}` to 1 after confirming a persistent modem row. State and quality minima default to 1. The traffic minimum defaults to 0. Enable link-down alerts per required interface using a contextual override such as `{$FEX.LINK.ALERT:"port1"}` set to 1. Keep the existing monitoring active until acceptance. Disable the separate pilot host to stop testing without deleting history.
 
+### When Latest data shows only base items
+
+This template has 25 base items. Clear the name and tag filters, check pagination and refresh Latest data. The eight raw walks have history disabled. Their blank Last check and Last value columns are expected. For example, current CPU and memory values demonstrate that System status raw walk supplied data. The question marks beside item names open descriptions.
+
+Use the five stored counts to check discovery. If they remain blank, select **Data collection → Hosts → Items** for the test host. Filter by the name `raw walk`, select the eight SNMP items and choose **Execute now** once. Check **Discovery** for this host and review the Info column on items and discovery rules. Allow the next scheduled polls to populate newly discovered items. The usage walk runs every 5 minutes. Rates need two counter samples.
+
+- The SQL check lists the walk, discovery rule and count item states together. A normal state alone does not establish that Zabbix has received data. A NULL last value means no count was stored in the last 15 minutes. A zero is a stored count with no qualifying rows.
+- If a walk is unsupported, check its Info message first. If counts are positive but no items appear, check the discovery rule's Info message and filters. Avoid sharing raw walk contents, credentials or device identifiers.
+- Inventory type and vendor come from Model object ID. The other five fields come from Platform inventory raw walk, which runs hourly. The SQL report checks both sources without printing values. Check **Inventory → Automatic** if the items have fresh values and inventory remains empty.
+
 ### 101G verification checklist
 
 These expectations assume a single modem, a single usage row, all nine interfaces included by the default filter and no lost items retained from earlier discovery. Keep SNMPv2c, max repetitions 5 and the default 15-second traffic interval for this pilot. No additional probe is needed if the device matches this profile.
