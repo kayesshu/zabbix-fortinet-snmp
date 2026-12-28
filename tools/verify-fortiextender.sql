@@ -43,6 +43,21 @@ WHERE h.status=0 AND i.status=0 AND i.flags=4 AND i.value_type=0
 GROUP BY h.host, t.value, CASE WHEN i.key_ LIKE 'fex.traffic.rx[%]' THEN 'rx' ELSE 'tx' END
 ORDER BY h.host, counter_bits, direction;
 
+-- A speed OID can be present while its value is zero or the maximum 32-bit gauge.
+-- Check the latest sample for each interface before trusting utilization percentages.
+SELECT speeds.host, COUNT(*) AS speed_items, COUNT(speeds.bps) AS fresh_5m,
+       SUM(CASE WHEN speeds.bps=0 THEN 1 ELSE 0 END) AS zero_speed,
+       SUM(CASE WHEN speeds.bps=4294967295 THEN 1 ELSE 0 END) AS max_gauge
+FROM (
+    SELECT h.host, i.itemid,
+           (SELECT x.value FROM history_uint x WHERE x.itemid=i.itemid
+            AND x.clock>=UNIX_TIMESTAMP()-300 ORDER BY x.clock DESC,x.ns DESC LIMIT 1) AS bps
+    FROM hosts h JOIN items i ON i.hostid=h.hostid
+    WHERE h.status=0 AND i.status=0 AND i.flags=4 AND i.value_type=3
+      AND i.key_ LIKE 'fex.traffic.speed[%]'
+) speeds
+GROUP BY speeds.host ORDER BY speeds.host;
+
 -- Usage sample counts only. Avoid publishing plan details or usage totals.
 SELECT h.host,i.key_,
        CASE WHEN i.value_type=3 THEN

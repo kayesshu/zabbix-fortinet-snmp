@@ -31,13 +31,13 @@ def fixture(elapsed, sparse=False, fault=False, core=False):
     rows[oid(ext.ID)] = v.ObjectIdentifier(oid(ext.FEX + ".200.9999"))
     rows[oid("1.3.6.1.2.1.1.5.0")] = v.OctetString("PRIVATE_HOST")
     if sparse:
-        # Legacy IF-MIB. The 32-bit counters and labels are synthetic possibilities.
+        # Match 101G column coverage with synthetic values. The core-only case omits one label.
         rows = {k: val for k, val in rows.items() if k[:7] == oid("1.3.6.1.2.1.1")}
         rows[oid(ext.ID)] = v.ObjectIdentifier(oid(ext.FEX + ".200.1013"))
         for index in range(1, 10):
             def put(name, value):
                 rows[oid(ext.STANDARD[name] + "." + str(index))] = value
-            if index < 9:
+            if not core or index < 9:
                 put("ifDescr", v.OctetString("PRIVATE_PORT" + str(index)))
             for key in ext.GROUPS["state"]:
                 put(key, v.Integer(1))
@@ -46,8 +46,7 @@ def fixture(elapsed, sparse=False, fault=False, core=False):
             if not core:
                 put("ifInOctets", v.Counter32(int(elapsed * 125000) % (2**32)))
                 put("ifOutOctets", v.Counter32(int(elapsed * 250000) % (2**32)))
-                if index != 9:
-                    put("ifSpeed", v.Gauge32(1000000000))
+                put("ifSpeed", v.Gauge32(1000000000))
     if core:
         return rows
     values = {"fextInfoModel": "FortiExtender", "fextInfoImage": "FXE11G-v7.6.5-build520",
@@ -86,6 +85,15 @@ class ExtenderTests(unittest.TestCase):
             if "master_item" in obj:
                 self.assertIn(obj["master_item"]["key"], masters)
         self.assertFalse(any(s in YAML.read_text() for s in ("fgt.", "fsw.", "FortiGate", "FortiSwitch")))
+
+    def test_101g_discovery_counts(self):
+        rows = {"state": 9, "quality": 9, "traffic": 9, "modem": 1, "usage": 1}
+        counts = {rule["key"].split(".")[1]: len(rule["item_prototypes"])
+                  for rule in T["discovery_rules"]}
+        self.assertEqual(counts, {"state": 2, "quality": 4, "traffic": 3, "modem": 15, "usage": 5})
+        self.assertEqual(sum(rows[k] * counts[k] for k in rows), 101)
+        macros = {m["macro"]: m["value"] for m in T["macros"]}
+        self.assertEqual(macros["{$FEX.TRAFFIC.INTERVAL}"], "15s")
 
     def test_modem_roots(self):
         allowed = {2, 7, 16, 22, 23, 26, 27, 28, 29, 30, 32, 33, 35, 37, 38, 39}
@@ -228,7 +236,11 @@ class ExtenderTests(unittest.TestCase):
         self.assertEqual(summary["stateWithoutTraffic"], 0 if radio else count)
         self.assertEqual(out["trafficCandidate"], bool(radio))
         self.assertNotIn("PRIVATE_", result.stdout)
-        if args:
+        if radio == 1:
+            self.assertEqual(summary["stateLabels"], {"ifName": 0, "ifDescr": 9, "ifIndex": 0})
+            self.assertEqual(summary["trafficWithoutSpeed"], 0)
+            self.assertEqual(set(short["columnIssues"]), {"ifName", "ifHCInOctets", "ifHCOutOctets", "ifHighSpeed"})
+        elif args:
             self.assertEqual(summary["stateLabels"], {"ifName": 0, "ifDescr": 8, "ifIndex": 1})
         if not radio:
             return

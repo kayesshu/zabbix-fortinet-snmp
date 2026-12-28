@@ -1,6 +1,8 @@
 # FortiExtender by SNMP · 0.2.0 pilot
 
-This single template targets a directly polled FortiExtender 101G on Zabbix 7.4. Test the device first. Firmware and the allowed SNMP view determine whether the vendor tables work. The public [FORTINET-FORTIEXTENDER-MIB](https://github.com/librenms/librenms/blob/090611f6c1add1d14bef94d7ad1eeac9e6ee9288/mibs/fortinet/FORTINET-FORTIEXTENDER-MIB) is dated April 2020 and has no explicit 101G model entry. A 101G probe on 7.6.5 build 520 reported product suffix `.121.200.1013`, one modem, one usage row and nine rows in each status and quality column. The SNMPv2c view returned no ifName, ifHighSpeed, high-capacity octets or fnSysSerial. The vendor serial fextInfoSN worked. The original probe skipped ifDescr and 32-bit octets. Verify those columns with the updated probe before relying on throughput.
+This single template targets a directly polled FortiExtender 101G on Zabbix 7.4. Test the device first. Firmware and the allowed SNMP view determine whether the vendor tables work. The public [FORTINET-FORTIEXTENDER-MIB](https://github.com/librenms/librenms/blob/090611f6c1add1d14bef94d7ad1eeac9e6ee9288/mibs/fortinet/FORTINET-FORTIEXTENDER-MIB) is dated April 2020 and has no explicit 101G model entry.
+
+A 101G probe on 7.6.5 build 520 reported product suffix `.121.200.1013`, one modem, one usage row and nine rows in each status and quality column. The SNMPv2c view returned no ifName, ifHighSpeed, high-capacity octets or fnSysSerial. The vendor serial fextInfoSN worked. Probe 0.2.1 confirmed that all nine indexes had ifDescr, ifSpeed, ifInOctets and ifOutOctets. The template selects these automatically. The four missing ifXTable columns are expected on this profile. These results confirm SNMP coverage. Collection on the physical host in Zabbix still needs verification.
 
 ## 1. Check the SNMP view
 
@@ -67,11 +69,28 @@ Allow at least two polling cycles after discovery. Compare `fex.*.rows` with the
 mysql --table --database=zabbix < tools/verify-fortiextender.sql
 ```
 
-Expect 10 direct checks, 5 discovery rules and zero unsupported items. Counts of discovered items depend on the device. Check for stale values or missing modem samples. Only set `{$FEX.MODEM.MIN}` to 1 after confirming a persistent modem row. Interface minima default to 1. Enable link-down alerts per required interface using a contextual override such as `{$FEX.LINK.ALERT:"port1"}` set to 1. Keep the existing monitoring active until acceptance. Disable the separate pilot host to stop testing without deleting history.
+Expect 10 direct checks, 5 discovery rules and zero unsupported items. Counts of discovered items depend on the device. Check for stale values or missing modem samples. Only set `{$FEX.MODEM.MIN}` to 1 after confirming a persistent modem row. State and quality minima default to 1. The traffic minimum defaults to 0. Enable link-down alerts per required interface using a contextual override such as `{$FEX.LINK.ALERT:"port1"}` set to 1. Keep the existing monitoring active until acceptance. Disable the separate pilot host to stop testing without deleting history.
+
+### 101G verification checklist
+
+These expectations assume a single modem, a single usage row, all nine interfaces included by the default filter and no lost items retained from earlier discovery. Keep SNMPv2c, max repetitions 5 and the default 15-second traffic interval for this pilot. No additional probe is needed if the device matches this profile.
+
+| Check after 10–15 minutes | Expected |
+|---|---|
+| Direct SNMP checks / discovery rules | 10 / 5 |
+| State / traffic / quality rows | 9 / 9 / 9 |
+| Modem / usage rows | 1 / 1 |
+| Discovered items | 101 (18 state, 27 traffic, 36 quality, 15 modem, 5 usage) |
+| Unsupported / missing runtime state | 0 / 0 |
+| RX and TX | 32-bit counters, 9 fresh interfaces per direction in 5 minutes |
+| Link speed | 9 fresh samples by interface. Review zero or maximum gauge values before using percentage alerts. |
+| Automatic inventory | 7 linked fields. Check all seven populated flags after the first hourly inventory poll or execute both inventory checks manually. |
+
+Compare a busy port's rates and modem readings with the device. Inspect the dashboard and server log. If all nine interfaces and the modem are expected to persist, set the host overrides `{$FEX.STATE.MIN}`, `{$FEX.TRAFFIC.MIN}` and `{$FEX.QUALITY.MIN}` to 9 and `{$FEX.MODEM.MIN}` to 1 after verification. Lower the minimums for transient interfaces. Keep per-link alerts limited to links expected to stay up.
 
 ## Lab evidence
 
-Zabbix 7.4.14 accepted fresh import, reimport and upgrade from 0.1.0. Accelerated SNMPv2c polling produced the following results with synthetic data. The 32-bit and no-traffic cases simulate alternatives to check when ifXTable is unavailable.
+Zabbix 7.4.14 accepted fresh import, reimport and upgrade from 0.1.0. Accelerated SNMPv2c polling produced the following results with synthetic data. The 32-bit case matches the 101G column coverage with synthetic addresses, labels and measurements. The no-traffic case tests an additional fallback when no octet counters are available.
 
 | Test profile | State | Quality | Traffic | Modems | Usage rows | Discovered items | Unsupported |
 |---|---:|---:|---:|---:|---:|---:|---:|

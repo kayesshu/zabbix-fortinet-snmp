@@ -17,7 +17,7 @@ The latest development files are [FortiSwitch](templates/fortiswitch.yaml) and [
 
 [Probe](tools/probe_fortiextender.py) · [Test guide](docs/fortiextender.md) · [Pilot YAML](templates/fortiextender.yaml) · [Verification SQL](tools/verify-fortiextender.sql)
 
-Run the read-only probe before linking the template. A 101G on 7.6.5 build 520 returned status and quality counters for nine interfaces, one modem and one usage row. This pilot supports interfaces without ifXTable. Zabbix 7.4.14 lab checks passed. Live template verification is pending. The pilot is available on `main` and is separate from the stable ZIP.
+Run the read-only probe before linking the template. A 101G on 7.6.5 build 520 returned status, quality, ifDescr, ifSpeed and 32-bit traffic counters for all nine interfaces, plus one modem and one usage row. See the [101G verification checklist](docs/fortiextender.md#101g-verification-checklist). This pilot supports interfaces without ifXTable. Zabbix 7.4.14 lab checks passed. Live template verification is pending. The pilot is available on `main` and is separate from the stable ZIP.
 
 ## Automatic host inventory
 
