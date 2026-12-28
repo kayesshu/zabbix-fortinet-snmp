@@ -17,7 +17,7 @@ The latest development files are [FortiSwitch](templates/fortiswitch.yaml) and [
 
 [Probe](tools/probe_fortiextender.py) · [Test guide](docs/fortiextender.md) · [Pilot YAML](templates/fortiextender.yaml) · [Verification SQL](tools/verify-fortiextender.sql)
 
-Run the read-only probe before linking the template. A 101G on 7.6.5 build 520 returned status, quality, ifDescr, ifSpeed and 32-bit traffic counters for all nine interfaces, plus one modem and one usage row. See the [101G verification checklist](docs/fortiextender.md#101g-verification-checklist). This pilot supports interfaces without ifXTable. Zabbix collected all 81 interface items on the 101G pilot. Version 0.3.0 changes inventory and cellular polling following four failed walks. The [in-place upgrade](docs/fortiextender.md#upgrade-from-020) passed Zabbix 7.4.14 lab tests and awaits physical verification. The pilot is available on `main` and is separate from the stable ZIP.
+Run the read-only probe before linking the template. The [0.3.0 field check](docs/fortiextender.md#101g-field-results) on a 101G running 7.6.5 build 520 confirmed all five discovery rules, 101 discovered items, zero unsupported items and all seven automatic inventory fields. See the [upgrade guide](docs/fortiextender.md#upgrade-from-020) and [verification checklist](docs/fortiextender.md#101g-verification-checklist). The pilot is available on `main` and is separate from the stable ZIP.
 
 ## Automatic host inventory
 

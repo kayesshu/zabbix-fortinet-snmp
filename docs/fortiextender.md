@@ -2,7 +2,7 @@
 
 This single template targets a directly polled FortiExtender 101G on Zabbix 7.4. Test the device first. Firmware and the allowed SNMP view determine whether the vendor tables work. The public [FORTINET-FORTIEXTENDER-MIB](https://github.com/librenms/librenms/blob/090611f6c1add1d14bef94d7ad1eeac9e6ee9288/mibs/fortinet/FORTINET-FORTIEXTENDER-MIB) is dated April 2020 and has no explicit 101G model entry.
 
-A 101G probe on 7.6.5 build 520 reported product suffix `.121.200.1013`, one modem, one usage row and nine rows in each status and quality column. The SNMPv2c view returned no ifName, ifHighSpeed, high-capacity octets or fnSysSerial. The vendor serial fextInfoSN worked. Probe 0.2.1 confirmed that all nine indexes had ifDescr, ifSpeed, ifInOctets and ifOutOctets. The template selects these automatically. The four missing ifXTable columns are expected on this profile. The 0.2.0 pilot discovered 81 interface items with fresh traffic samples in both directions. The cellular and inventory changes in 0.3.0 need physical verification.
+A 101G probe on 7.6.5 build 520 reported product suffix `.121.200.1013`, one modem, one usage row and nine rows in each status and quality column. The SNMPv2c view returned no ifName, ifHighSpeed, high-capacity octets or fnSysSerial. The vendor serial fextInfoSN worked. Probe 0.2.1 confirmed that all nine indexes had ifDescr, ifSpeed, ifInOctets and ifOutOctets. The template selects these automatically. The four missing ifXTable columns are expected on this profile. The 0.2.0 pilot discovered 81 interface items with fresh traffic samples in both directions. The [0.3.0 field check](#101g-field-results) confirmed cellular discovery and automatic inventory after the upgrade.
 
 ## 1. Check the SNMP view
 
@@ -93,6 +93,14 @@ Use the five stored counts to check discovery. If they remain blank, select **Da
 - If a walk is unsupported, check its Info message first. If counts are positive but no items appear, check the discovery rule's Info message and filters. Avoid sharing raw walk contents, credentials or device identifiers.
 - Inventory type and vendor come from Model object ID. Model, name and serial use their own GETs. System image source supplies both OS fields. If only OS is blank, check whether the image contains a dotted version number. The SQL report checks source freshness without printing inventory values. Check **Inventory → Automatic** if the items have fresh values and inventory remains empty.
 
+### 101G field results
+
+The 0.3.0 pilot on one FortiExtender 101G running 7.6.5 build 520 passed the collection and inventory checks using SNMPv2c. All five discovery rules were normal. Zabbix reported 33 direct SNMP checks, 101 discovered items, zero unsupported items and no missing runtime states. Both the system name and serial number had fresh samples, and all seven mapped inventory fields were populated.
+
+All nine interfaces had recent RX, TX and speed samples. Five reported a speed of zero. The high-bandwidth trigger requires a positive speed. Traffic counters continue to update even when the device supplies no usable link capacity. Check the individual interfaces before interpreting utilization.
+
+The five-minute window contained five samples each for RSSI, RSRP, RSRQ and SINR, and two for signal strength, which is polled every two minutes. Both usage items had recent samples. These results cover a single collection window. They do not establish uninterrupted collection or validate dashboard rendering and trigger recovery.
+
 ### 101G verification checklist
 
 These expectations assume a single modem, a single usage row, all nine interfaces included by the default filter and no lost items retained from earlier discovery. Keep SNMPv2c, max repetitions 5 and the default 15-second traffic interval for this pilot. No additional probe is needed if the device matches this profile.
@@ -108,7 +116,9 @@ These expectations assume a single modem, a single usage row, all nine interface
 | Link speed | 9 fresh samples by interface. Review zero or maximum gauge values before using percentage alerts. |
 | Automatic inventory | 7 linked fields. Check all seven populated flags after the first hourly inventory poll or execute the five inventory sources manually. |
 
-Compare a busy port's rates and modem readings with the device. Inspect the dashboard and server log. If all nine interfaces and the modem are expected to persist, set the host overrides `{$FEX.STATE.MIN}`, `{$FEX.TRAFFIC.MIN}` and `{$FEX.QUALITY.MIN}` to 9 and `{$FEX.MODEM.MIN}` to 1 after verification. Lower the minimums for transient interfaces. Keep per-link alerts limited to links expected to stay up.
+Compare a busy port's rates and modem readings with the device. Check the System, Cellular, Bandwidth and Errors and discards dashboard pages for populated widgets. Review the server log for recurring timeouts. To check a link trigger, use an isolated test port with link alerts enabled and an administratively up interface. The four-minute window must contain at least three operationally down and three administratively up samples, with no contrary readings and both metrics fresh. Verify that the problem clears when the link comes back up. Leave production links undisturbed.
+
+If all nine interfaces and the modem are expected to persist, set the host overrides `{$FEX.STATE.MIN}`, `{$FEX.TRAFFIC.MIN}` and `{$FEX.QUALITY.MIN}` to 9 and `{$FEX.MODEM.MIN}` to 1 after verification. Lower the minimums for transient interfaces. Keep per-link alerts limited to links expected to stay up.
 
 ## Lab evidence
 
