@@ -51,3 +51,6 @@ jobs:
           curl -fsSL --retry 3 'https://raw.githubusercontent.com/librenms/librenms/090611f6c1add1d14bef94d7ad1eeac9e6ee9288/mibs/fortinet/FORTINET-FORTIEXTENDER-MIB' -o "$RUNNER_TEMP/FORTIEXTENDER"
           test "$(git hash-object "$RUNNER_TEMP/FORTIEXTENDER")" = f51775aa60eb9882d7d39053dcdf41ee59f9f475
           python3 tools/probe_fortiextender.py --mib-only --mibs "$RUNNER_TEMP/CORE" "$RUNNER_TEMP/FORTIEXTENDER"
+          curl -fsSL --retry 3 "$base/FORTINET-FORTIMANAGER-FORTIANALYZER-MIB" -o "$RUNNER_TEMP/VM"
+          test "$(git hash-object "$RUNNER_TEMP/VM")" = db224b9f6d6982fc808e3501cfce8b0caa451536
+          python3 tools/probe_forti_vm.py --mib-only --mibs "$RUNNER_TEMP/CORE" "$RUNNER_TEMP/VM"

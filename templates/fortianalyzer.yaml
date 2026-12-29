@@ -1,0 +1,2492 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+  - uuid: cf925358f2e04d18b7b877dab5bf387a
+    name: Templates/Network devices/Fortinet SNMP
+  templates:
+  - uuid: 17a6f082b895498898064fe78a7f6be1
+    template: FortiAnalyzer VM by SNMP
+    name: FortiAnalyzer VM by SNMP
+    description: FortiAnalyzer VM SNMP pilot. Check the VM model and feature tables with the probe. SNMPv2c or v3, direct polling. Inventory can populate
+      seven fields.
+    groups:
+    - name: Templates/Network devices/Fortinet SNMP
+    items:
+    - uuid: 06f2f723aaf54aad8aaa9a7b96d529a4
+      name: SNMP agent uptime
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.3.0]
+      key: fazvm.uptime
+      delay: 1m
+      history: 14d
+      value_type: UNSIGNED
+      tags:
+      - tag: component
+        value: system
+      units: uptime
+      preprocessing:
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+      description: Time since management subsystem initialization. TimeTicks wraps after about 497 days.
+      triggers:
+      - uuid: dcb4192f1bb646e19a3cdca8b7b30ab4
+        name: FortiAnalyzer VM SNMP uptime missing for 5 minutes
+        expression: nodata(/FortiAnalyzer VM by SNMP/fazvm.uptime,5m)=1
+        priority: HIGH
+    - uuid: db58da3b86854815a49c93e964a908b1
+      name: Model object ID
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.2.0]
+      key: fazvm.objectid
+      delay: 1h
+      history: 14d
+      value_type: CHAR
+      tags:
+      - tag: component
+        value: system
+      trends: '0'
+      triggers:
+      - uuid: 95bf8ce65f8a40d5bbf4a74ae097e294
+        name: Unexpected model for FortiAnalyzer VM
+        expression: find(/FortiAnalyzer VM by SNMP/fazvm.objectid,,"regexp","^[.]?1[.]3[.]6[.]1[.]4[.]1[.]12356[.]103[.]3[.]64$")=0
+        priority: WARNING
+        dependencies:
+        - name: FortiAnalyzer VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAnalyzer VM by SNMP/fazvm.uptime,5m)=1
+    - uuid: 05ef46ec2a9a40a4b0c6f7e82fc8d635
+      name: Port raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.2,1.3.6.1.2.1.2.2.1.7,1.3.6.1.2.1.2.2.1.8]
+      key: fazvm.state.walk
+      delay: 1m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: 6727089c79a14177ba4427fd68a0dbd6
+      name: Port complete rows
+      type: DEPENDENT
+      key: fazvm.state.rows
+      history: 14d
+      master_item:
+        key: fazvm.state.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFADMINSTATUS}'
+        - 1.3.6.1.2.1.2.2.1.7
+        - '0'
+        - '{#IFOPERSTATUS}'
+        - 1.3.6.1.2.1.2.2.1.8
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              if (!(valid(r['{#IFADMINSTATUS}']) && valid(r['{#IFOPERSTATUS}']))) continue;
+              rows.push(row);
+          }
+          return rows.length;
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: 806d3dd4fa3149cd89f348b78266eba0
+        name: Port data missing or below expected count
+        expression: '{$FAZVM.STATE.MIN}>0 and (nodata(/FortiAnalyzer VM by SNMP/fazvm.state.rows,12m)=1 or (count(/FortiAnalyzer VM by SNMP/fazvm.state.rows,#2)=2
+          and max(/FortiAnalyzer VM by SNMP/fazvm.state.rows,#2)<{$FAZVM.STATE.MIN}))'
+        priority: WARNING
+        dependencies:
+        - name: FortiAnalyzer VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAnalyzer VM by SNMP/fazvm.uptime,5m)=1
+    - uuid: ad0ddc4db9c54b088d6e4065be310ed3
+      name: Bandwidth raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.2,1.3.6.1.2.1.31.1.1.1.6,1.3.6.1.2.1.31.1.1.1.10,1.3.6.1.2.1.2.2.1.10,1.3.6.1.2.1.2.2.1.16,1.3.6.1.2.1.31.1.1.1.15,1.3.6.1.2.1.2.2.1.5]
+      key: fazvm.traffic.walk
+      delay: '{$FAZVM.TRAFFIC.INTERVAL}'
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: df95a96faa6b4082a42e540f1d46fe1c
+      name: Bandwidth complete rows
+      type: DEPENDENT
+      key: fazvm.traffic.rows
+      history: 14d
+      master_item:
+        key: fazvm.traffic.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFHCINOCTETS}'
+        - 1.3.6.1.2.1.31.1.1.1.6
+        - '0'
+        - '{#IFHCOUTOCTETS}'
+        - 1.3.6.1.2.1.31.1.1.1.10
+        - '0'
+        - '{#IFINOCTETS}'
+        - 1.3.6.1.2.1.2.2.1.10
+        - '0'
+        - '{#IFOUTOCTETS}'
+        - 1.3.6.1.2.1.2.2.1.16
+        - '0'
+        - '{#IFHIGHSPEED}'
+        - 1.3.6.1.2.1.31.1.1.1.15
+        - '0'
+        - '{#IFSPEED}'
+        - 1.3.6.1.2.1.2.2.1.5
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              var hc = valid(r['{#IFHCINOCTETS}']) && valid(r['{#IFHCOUTOCTETS}']);
+              if (!hc && !(valid(r['{#IFINOCTETS}']) && valid(r['{#IFOUTOCTETS}']))) continue;
+              var high = valid(r['{#IFHIGHSPEED}']) && (Number(r['{#IFHIGHSPEED}']) > 0 || !valid(r['{#IFSPEED}']));
+              row['{#RXOID}'] = hc ? '1.3.6.1.2.1.31.1.1.1.6' : '1.3.6.1.2.1.2.2.1.10';
+              row['{#TXOID}'] = hc ? '1.3.6.1.2.1.31.1.1.1.10' : '1.3.6.1.2.1.2.2.1.16';
+              row['{#SPEEDOID}'] = high ? '1.3.6.1.2.1.31.1.1.1.15' : '1.3.6.1.2.1.2.2.1.5';
+              row['{#SCALE}'] = high ? '1000000' : '1';
+              row['{#WIDTH}'] = hc ? '64' : '32';
+              rows.push(row);
+          }
+          return rows.length;
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: 8663503a104346c681424ee7aaf9f456
+        name: Bandwidth data missing or below expected count
+        expression: '{$FAZVM.TRAFFIC.MIN}>0 and (nodata(/FortiAnalyzer VM by SNMP/fazvm.traffic.rows,12m)=1 or (count(/FortiAnalyzer VM by SNMP/fazvm.traffic.rows,#2)=2
+          and max(/FortiAnalyzer VM by SNMP/fazvm.traffic.rows,#2)<{$FAZVM.TRAFFIC.MIN}))'
+        priority: WARNING
+        dependencies:
+        - name: FortiAnalyzer VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAnalyzer VM by SNMP/fazvm.uptime,5m)=1
+    - uuid: a22574baab294410add9fd0a63b935df
+      name: Packet quality raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.2,1.3.6.1.2.1.2.2.1.14,1.3.6.1.2.1.2.2.1.20,1.3.6.1.2.1.2.2.1.13,1.3.6.1.2.1.2.2.1.19]
+      key: fazvm.quality.walk
+      delay: 1m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: 42dd6f50d2254ebabfabb60bf3181dce
+      name: Packet quality complete rows
+      type: DEPENDENT
+      key: fazvm.quality.rows
+      history: 14d
+      master_item:
+        key: fazvm.quality.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFINERRORS}'
+        - 1.3.6.1.2.1.2.2.1.14
+        - '0'
+        - '{#IFOUTERRORS}'
+        - 1.3.6.1.2.1.2.2.1.20
+        - '0'
+        - '{#IFINDISCARDS}'
+        - 1.3.6.1.2.1.2.2.1.13
+        - '0'
+        - '{#IFOUTDISCARDS}'
+        - 1.3.6.1.2.1.2.2.1.19
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              if (!(valid(r['{#IFINERRORS}']) && valid(r['{#IFOUTERRORS}']) && valid(r['{#IFINDISCARDS}']) && valid(r['{#IFOUTDISCARDS}']))) continue;
+              rows.push(row);
+          }
+          return rows.length;
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: 3faeb9c828b64fdda808029e952a722d
+        name: Packet quality data missing or below expected count
+        expression: '{$FAZVM.QUALITY.MIN}>0 and (nodata(/FortiAnalyzer VM by SNMP/fazvm.quality.rows,12m)=1 or (count(/FortiAnalyzer VM by SNMP/fazvm.quality.rows,#2)=2
+          and max(/FortiAnalyzer VM by SNMP/fazvm.quality.rows,#2)<{$FAZVM.QUALITY.MIN}))'
+        priority: WARNING
+        dependencies:
+        - name: FortiAnalyzer VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAnalyzer VM by SNMP/fazvm.uptime,5m)=1
+    - uuid: cff1c0380bd5448a8ac706bfc40aa465
+      name: Inventory type
+      key: fazvm.inventory.type
+      type: DEPENDENT
+      value_type: CHAR
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      master_item:
+        key: fazvm.objectid
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - ^\.?1\.3\.6\.1\.4\.1\.12356\.103\.3\.64$
+        - Log analyzer
+        error_handler: DISCARD_VALUE
+      inventory_link: TYPE
+    - uuid: f3a1119880f840f78a578b092984df53
+      name: Inventory vendor
+      key: fazvm.inventory.vendor
+      type: DEPENDENT
+      value_type: CHAR
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      master_item:
+        key: fazvm.objectid
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - ^\.?1\.3\.6\.1\.4\.1\.12356\.103\.3\.64$
+        - Fortinet
+        error_handler: DISCARD_VALUE
+      inventory_link: VENDOR
+    - uuid: 653b55005e104500a3b7d167b2053bd8
+      name: Inventory model
+      key: fazvm.inventory.model
+      type: DEPENDENT
+      value_type: CHAR
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      master_item:
+        key: fazvm.objectid
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - ^\.?1\.3\.6\.1\.4\.1\.12356\.103\.3\.64$
+        - FortiAnalyzer VM
+        error_handler: DISCARD_VALUE
+      inventory_link: MODEL
+    - uuid: 9b01ead62974495fb1cb098dd746e769
+      name: System name
+      key: fazvm.name
+      type: SNMP_AGENT
+      value_type: CHAR
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      inventory_link: NAME
+      snmp_oid: get[1.3.6.1.2.1.1.5.0]
+      delay: 1h
+    - uuid: 7a6280e2fb414b0ea353cff734d9325f
+      name: Firmware version
+      key: fazvm.version
+      type: SNMP_AGENT
+      value_type: CHAR
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      inventory_link: OS_FULL
+      snmp_oid: get[1.3.6.1.4.1.12356.103.2.1.7.0]
+      delay: 1h
+    - uuid: 4e3d255b7b6b4d1c9ebaaea29aebe514
+      name: Operating system
+      key: fazvm.inventory.os
+      type: DEPENDENT
+      value_type: CHAR
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      master_item:
+        key: fazvm.version
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - (?i)(?:^|[^0-9.])v?([0-9]+\.[0-9]+\.[0-9]+)(?:[^0-9.]|$)
+        - FortiAnalyzer \1
+        error_handler: DISCARD_VALUE
+      inventory_link: OS
+    - uuid: ffb530a6bee24ff690eecff28ac7f19a
+      name: Serial number raw walk
+      key: fazvm.serial.walk
+      type: SNMP_AGENT
+      value_type: TEXT
+      history: '0'
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.4.1.12356.100.1.1.1]
+      delay: 1h
+    - uuid: b4f3d7b10380465887ca7d66228b7aed
+      name: Serial number
+      key: fazvm.serial
+      type: DEPENDENT
+      value_type: CHAR
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      master_item:
+        key: fazvm.serial.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.100.1.1.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - (?i)^\s*(?:unknown|none|n/a|0+|no such .*)?\s*$
+        error_handler: DISCARD_VALUE
+      inventory_link: SERIALNO_A
+    - uuid: e8dfc4a2f5454c2ea2658070cbe1acd7
+      name: CPU utilization
+      key: fazvm.cpu
+      type: SNMP_AGENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: system
+      units: '%'
+      preprocessing:
+      - type: IN_RANGE
+        parameters:
+        - '0'
+        - '100'
+        error_handler: DISCARD_VALUE
+      snmp_oid: get[1.3.6.1.4.1.12356.103.2.1.1.0]
+      delay: 1m
+      triggers:
+      - uuid: e5e49701ed354e87b5cdde5f1908b285
+        name: High cpu utilization
+        expression: count(/FortiAnalyzer VM by SNMP/fazvm.cpu,#3)=3 and min(/FortiAnalyzer VM by SNMP/fazvm.cpu,#3)>{$FAZVM.CPU.WARN} and nodata(/FortiAnalyzer
+          VM by SNMP/fazvm.cpu,5m)=0
+        priority: WARNING
+        dependencies:
+        - name: FortiAnalyzer VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAnalyzer VM by SNMP/fazvm.uptime,5m)=1
+    - uuid: 4bc2136ce6e84010856ccb73ad74dc3f
+      name: Memory used
+      key: fazvm.memory.used
+      type: SNMP_AGENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: system
+      units: '!KB'
+      snmp_oid: get[1.3.6.1.4.1.12356.103.2.1.2.0]
+      delay: 1m
+    - uuid: f9a0fa23fe124139a467cd74ba0e1db6
+      name: Memory capacity
+      key: fazvm.memory.capacity
+      type: SNMP_AGENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: system
+      units: '!KB'
+      snmp_oid: get[1.3.6.1.4.1.12356.103.2.1.3.0]
+      delay: 1m
+    - uuid: 1e04e7715c2b48fd98e6216cc0619a75
+      name: Memory utilization
+      key: fazvm.memory.percent
+      type: CALCULATED
+      value_type: FLOAT
+      history: 14d
+      tags:
+      - tag: component
+        value: system
+      units: '%'
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '0'
+        - not enough data at "last\(
+        error_handler: DISCARD_VALUE
+      - type: IN_RANGE
+        parameters:
+        - '0'
+        - '100'
+        error_handler: DISCARD_VALUE
+      delay: 1m
+      params: 100*last(//fazvm.memory.used)/max(last(//fazvm.memory.capacity),1)+101*(last(//fazvm.memory.capacity)=0)+101*(nodata(//fazvm.memory.used,5m)+nodata(//fazvm.memory.capacity,5m))
+      description: Requires fresh used and capacity samples. Discards an empty initial calculation, zero capacity and values outside 0–100%. Memory capacity
+        includes swap.
+      triggers:
+      - uuid: 4a50b79b189749679d70d0de9954dba4
+        name: High memory utilization
+        expression: count(/FortiAnalyzer VM by SNMP/fazvm.memory.percent,#3)=3 and min(/FortiAnalyzer VM by SNMP/fazvm.memory.percent,#3)>{$FAZVM.MEMORY.WARN}
+          and nodata(/FortiAnalyzer VM by SNMP/fazvm.memory.percent,5m)=0 and nodata(/FortiAnalyzer VM by SNMP/fazvm.memory.used,5m)=0 and nodata(/FortiAnalyzer
+          VM by SNMP/fazvm.memory.capacity,5m)=0
+        priority: WARNING
+        dependencies:
+        - name: FortiAnalyzer VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAnalyzer VM by SNMP/fazvm.uptime,5m)=1
+      - uuid: 337296c424024e82a70aa3846fa33b70
+        name: Memory utilization missing for 10 minutes
+        priority: WARNING
+        expression: nodata(/FortiAnalyzer VM by SNMP/fazvm.memory.percent,10m)=1
+        dependencies:
+        - name: FortiAnalyzer VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAnalyzer VM by SNMP/fazvm.uptime,5m)=1
+    - uuid: 493ef706d4784cf4b27b38134a7f7e9d
+      name: Disk used
+      key: fazvm.disk.used
+      type: SNMP_AGENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: system
+      units: '!MB'
+      snmp_oid: get[1.3.6.1.4.1.12356.103.2.1.4.0]
+      delay: 1m
+    - uuid: adb59dec23fd4f3ea33e79f18c5c6573
+      name: Disk capacity
+      key: fazvm.disk.capacity
+      type: SNMP_AGENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: system
+      units: '!MB'
+      snmp_oid: get[1.3.6.1.4.1.12356.103.2.1.5.0]
+      delay: 1m
+    - uuid: d4ca58672f8e4d38aadfe2731a114e77
+      name: Disk utilization
+      key: fazvm.disk.percent
+      type: CALCULATED
+      value_type: FLOAT
+      history: 14d
+      tags:
+      - tag: component
+        value: system
+      units: '%'
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '0'
+        - not enough data at "last\(
+        error_handler: DISCARD_VALUE
+      - type: IN_RANGE
+        parameters:
+        - '0'
+        - '100'
+        error_handler: DISCARD_VALUE
+      delay: 1m
+      params: 100*last(//fazvm.disk.used)/max(last(//fazvm.disk.capacity),1)+101*(last(//fazvm.disk.capacity)=0)+101*(nodata(//fazvm.disk.used,5m)+nodata(//fazvm.disk.capacity,5m))
+      description: Requires fresh used and capacity samples. Discards an empty initial calculation, zero capacity and values outside 0–100%.
+      triggers:
+      - uuid: bc9029f8edc746e3b8f2166cee31b10d
+        name: High disk utilization
+        expression: count(/FortiAnalyzer VM by SNMP/fazvm.disk.percent,#3)=3 and min(/FortiAnalyzer VM by SNMP/fazvm.disk.percent,#3)>{$FAZVM.DISK.WARN}
+          and nodata(/FortiAnalyzer VM by SNMP/fazvm.disk.percent,5m)=0 and nodata(/FortiAnalyzer VM by SNMP/fazvm.disk.used,5m)=0 and nodata(/FortiAnalyzer
+          VM by SNMP/fazvm.disk.capacity,5m)=0
+        priority: WARNING
+        dependencies:
+        - name: FortiAnalyzer VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAnalyzer VM by SNMP/fazvm.uptime,5m)=1
+      - uuid: e5958364b22741ca992a15d44ea94190
+        name: Disk utilization missing for 10 minutes
+        priority: WARNING
+        expression: nodata(/FortiAnalyzer VM by SNMP/fazvm.disk.percent,10m)=1
+        dependencies:
+        - name: FortiAnalyzer VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAnalyzer VM by SNMP/fazvm.uptime,5m)=1
+    - uuid: 5d08396ea49f4b1c9360a20152b49a58
+      name: Management summary raw walk
+      key: fazvm.managed.walk
+      type: SNMP_AGENT
+      value_type: TEXT
+      history: '0'
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.4.1.12356.103.5.1.2,1.3.6.1.4.1.12356.103.6.1.1,1.3.6.1.4.1.12356.103.6.1.2,1.3.6.1.4.1.12356.103.9.1.1]
+      delay: 5m
+    - uuid: 1bf312949a634df6adbd818a24887541
+      name: Reported ADOMs
+      key: fazvm.adom.count
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: management
+      master_item:
+        key: fazvm.managed.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.103.5.1.2.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+    - uuid: e7841e7a8eba4117998787f9995aa39d
+      name: Reported devices
+      key: fazvm.device.count
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: management
+      master_item:
+        key: fazvm.managed.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.103.6.1.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+    - uuid: 5eca8da73046411fb48ae60dfd46fa5b
+      name: Reported VDOMs
+      key: fazvm.vdom.count
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: management
+      master_item:
+        key: fazvm.managed.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.103.6.1.2.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+    - uuid: 6e64b289f65349d8ba83687af6768a2c
+      name: HA mode
+      key: fazvm.ha.mode
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: management
+      master_item:
+        key: fazvm.managed.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.103.9.1.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      valuemap:
+        name: HA mode
+    - uuid: 15f17fdc73a0478dbc032e2ba55354e6
+      name: Log ingestion and indexing raw walk
+      key: fazvm.logs.walk
+      type: SNMP_AGENT
+      value_type: TEXT
+      history: '0'
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.4.1.12356.103.2.1.9,1.3.6.1.4.1.12356.103.2.1.10,1.3.6.1.4.1.12356.103.2.1.11,1.3.6.1.4.1.12356.103.2.1.12]
+      delay: 1m
+    - uuid: edbbd3d967224e09b1b002e91b4de14f
+      name: Daily log volume raw walk
+      key: fazvm.volume.walk
+      type: SNMP_AGENT
+      value_type: TEXT
+      history: '0'
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.4.1.12356.103.2.1.13,1.3.6.1.4.1.12356.103.2.1.14,1.3.6.1.4.1.12356.103.2.1.15]
+      delay: 15m
+    - uuid: 2ab966903cbf47f194a40ea98105bb26
+      name: Logs received
+      key: fazvm.logs.rate
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: logging
+      master_item:
+        key: fazvm.logs.walk
+      units: '!logs/s'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.103.2.1.9.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+    - uuid: ffc6241183ea44c1880fe00fee2b4196
+      name: Logs received, high resolution
+      key: fazvm.logs.precise
+      type: DEPENDENT
+      value_type: FLOAT
+      history: 14d
+      tags:
+      - tag: component
+        value: logging
+      master_item:
+        key: fazvm.logs.walk
+      units: '!logs/s'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.103.2.1.10.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+        error_handler: DISCARD_VALUE
+    - uuid: b0e1d8a9e772489f85c60779239c4d2e
+      name: Logs indexed
+      key: fazvm.logs.index
+      type: DEPENDENT
+      value_type: FLOAT
+      history: 14d
+      tags:
+      - tag: component
+        value: logging
+      master_item:
+        key: fazvm.logs.walk
+      units: '!logs/s'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.103.2.1.11.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+        error_handler: DISCARD_VALUE
+    - uuid: 7ad9cd2de0c748709383271ca0480362
+      name: Indexing lag
+      key: fazvm.logs.lag
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: logging
+      master_item:
+        key: fazvm.logs.walk
+      units: s
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.103.2.1.12.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      triggers:
+      - uuid: 93f52148adf8427e93c0040acf766483
+        name: High indexing lag
+        expression: count(/FortiAnalyzer VM by SNMP/fazvm.logs.lag,#3)=3 and min(/FortiAnalyzer VM by SNMP/fazvm.logs.lag,#3)>{$FAZVM.LAG.WARN} and nodata(/FortiAnalyzer
+          VM by SNMP/fazvm.logs.lag,5m)=0
+        priority: WARNING
+        dependencies:
+        - name: FortiAnalyzer VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAnalyzer VM by SNMP/fazvm.uptime,5m)=1
+    - uuid: ab0c334e757b4306a00c5b20cbdf733b
+      name: Logs received today
+      key: fazvm.volume.today
+      type: DEPENDENT
+      value_type: FLOAT
+      history: 14d
+      tags:
+      - tag: component
+        value: logging
+      master_item:
+        key: fazvm.volume.walk
+      units: '!GiB'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.103.2.1.13.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+        error_handler: DISCARD_VALUE
+    - uuid: 03a89ade700940bc926cd57816345536
+      name: Logs received yesterday
+      key: fazvm.volume.yesterday
+      type: DEPENDENT
+      value_type: FLOAT
+      history: 14d
+      tags:
+      - tag: component
+        value: logging
+      master_item:
+        key: fazvm.volume.walk
+      units: '!GiB'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.103.2.1.14.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+        error_handler: DISCARD_VALUE
+    - uuid: b2c4a7faf59e4c18a07ac748a595ad26
+      name: Average daily logs, seven days
+      key: fazvm.volume.week
+      type: DEPENDENT
+      value_type: FLOAT
+      history: 14d
+      tags:
+      - tag: component
+        value: logging
+      master_item:
+        key: fazvm.volume.walk
+      units: '!GiB'
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.103.2.1.15.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+        error_handler: DISCARD_VALUE
+    - uuid: c14b77e9ff2942d49328ab79b1a0802f
+      name: ADOM raw walk
+      key: fazvm.adom.walk
+      type: SNMP_AGENT
+      value_type: TEXT
+      history: '0'
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.4.1.12356.103.5.2.1.2,1.3.6.1.4.1.12356.103.5.2.1.10,1.3.6.1.4.1.12356.103.5.2.1.11,1.3.6.1.4.1.12356.103.5.2.1.14,1.3.6.1.4.1.12356.103.5.2.1.15,1.3.6.1.4.1.12356.103.5.2.1.18]
+      delay: 5m
+    - uuid: 138c964faaa24e85b640621e01c489e8
+      name: ADOM rows
+      key: fazvm.adom.rows
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: collection
+      master_item:
+        key: fazvm.adom.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.103.5.2.1.2
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.103.5.2.1.10
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.4.1.12356.103.5.2.1.11
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.4.1.12356.103.5.2.1.14
+        - '0'
+        - '{#C4}'
+        - 1.3.6.1.4.1.12356.103.5.2.1.15
+        - '0'
+        - '{#C5}'
+        - 1.3.6.1.4.1.12356.103.5.2.1.18
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[0-9]+$/.test(id)) continue;
+              for (var n = 1; n <= 5; n++) {
+                  if (/^[0-9]+$/.test(String(r['{#C' + n + '}']))) {
+                      var label = String(r['{#C0}'] || '').trim() || 'index ' + id;
+                      rows.push({'{#SNMPINDEX}': id, '{#LABEL}': label});
+                      break;
+                  }
+              }
+          }
+          return rows.length;
+        error_handler: DISCARD_VALUE
+    - uuid: 10c717676f3342e8b1376ae2377f0a88
+      name: Log source raw walk
+      key: fazvm.device.walk
+      type: SNMP_AGENT
+      value_type: TEXT
+      history: '0'
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.4.1.12356.103.6.2.1.2,1.3.6.1.4.1.12356.103.6.2.1.25,1.3.6.1.4.1.12356.103.6.2.1.26,1.3.6.1.4.1.12356.103.6.2.1.28]
+      delay: 5m
+    - uuid: b846dedae65e4a7e95296e963d625fdd
+      name: Log source rows
+      key: fazvm.device.rows
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: collection
+      master_item:
+        key: fazvm.device.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.103.6.2.1.2
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.103.6.2.1.25
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.4.1.12356.103.6.2.1.26
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.4.1.12356.103.6.2.1.28
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[0-9]+$/.test(id)) continue;
+              for (var n = 1; n <= 3; n++) {
+                  if (/^[0-9]+$/.test(String(r['{#C' + n + '}']))) {
+                      var label = String(r['{#C0}'] || '').trim() || 'index ' + id;
+                      rows.push({'{#SNMPINDEX}': id, '{#LABEL}': label});
+                      break;
+                  }
+              }
+          }
+          return rows.length;
+        error_handler: DISCARD_VALUE
+    - uuid: bfe10e2b75a04bc297f89cc42a282929
+      name: Forwarding target raw walk
+      key: fazvm.forward.walk
+      type: SNMP_AGENT
+      value_type: TEXT
+      history: '0'
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.4.1.12356.103.2.1.19.1.2,1.3.6.1.4.1.12356.103.2.1.19.1.3]
+      delay: 5m
+    - uuid: af20b6f81ca8439ebf96211162d8ab32
+      name: Forwarding target rows
+      key: fazvm.forward.rows
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: collection
+      master_item:
+        key: fazvm.forward.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.103.2.1.19.1.2
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.103.2.1.19.1.3
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[0-9]+$/.test(id)) continue;
+              for (var n = 1; n <= 1; n++) {
+                  if (/^[0-9]+$/.test(String(r['{#C' + n + '}']))) {
+                      var label = String(r['{#C0}'] || '').trim() || 'index ' + id;
+                      rows.push({'{#SNMPINDEX}': id, '{#LABEL}': label});
+                      break;
+                  }
+              }
+          }
+          return rows.length;
+        error_handler: DISCARD_VALUE
+    tags:
+    - tag: class
+      value: network
+    - tag: vendor
+      value: Fortinet
+    vendor:
+      name: Community
+      version: 7.4-0.1.0
+    macros:
+    - macro: '{$FAZVM.IF.MATCHES}'
+      value: ^.+$
+      description: Include interface names matching this regular expression.
+    - macro: '{$FAZVM.LINK.ALERT}'
+      value: '0'
+      description: Set {$FAZVM.LINK.ALERT:"port1"} to 1 on a host to require port1 up.
+    - macro: '{$FAZVM.ERRORS.WARN}'
+      value: '1'
+      description: Sustained errors per second in either direction.
+    - macro: '{$FAZVM.DISCARDS.WARN}'
+      value: '10'
+      description: Sustained discards per second in either direction.
+    - macro: '{$FAZVM.UTIL.WARN}'
+      value: '90'
+      description: Sustained bandwidth per direction as a percentage of the current nonzero link speed.
+    - macro: '{$FAZVM.STATE.MIN}'
+      value: '0'
+      description: Minimum expected complete state rows before filters.
+    - macro: '{$FAZVM.TRAFFIC.MIN}'
+      value: '0'
+      description: Set to the number of required counter pairs after checking the device. Zero disables the collection alert.
+    - macro: '{$FAZVM.QUALITY.MIN}'
+      value: '0'
+      description: Minimum expected complete quality rows before filters.
+    - macro: '{$FAZVM.TRAFFIC.INTERVAL}'
+      value: 15s
+      description: Short interval for 32-bit octet counters. Consider 1m on systems where all counters are 64-bit.
+    - macro: '{$FAZVM.CPU.WARN}'
+      value: '90'
+      description: Sustained cpu utilization warning threshold.
+    - macro: '{$FAZVM.MEMORY.WARN}'
+      value: '90'
+      description: Sustained memory utilization warning threshold.
+    - macro: '{$FAZVM.DISK.WARN}'
+      value: '90'
+      description: Sustained disk utilization warning threshold.
+    - macro: '{$FAZVM.LAG.WARN}'
+      value: '300'
+      description: Sustained indexing lag warning threshold.
+    valuemaps:
+    - uuid: 0ced680b458f4ca894662287812ab3dd
+      name: IF-MIB admin
+      mappings:
+      - value: '1'
+        newvalue: Up
+      - value: '2'
+        newvalue: Down
+      - value: '3'
+        newvalue: Testing
+    - uuid: a14df7cb0e974de7a5dd3b35dd63c794
+      name: IF-MIB oper
+      mappings:
+      - value: '1'
+        newvalue: Up
+      - value: '2'
+        newvalue: Down
+      - value: '3'
+        newvalue: Testing
+      - value: '4'
+        newvalue: Unknown
+      - value: '5'
+        newvalue: Dormant
+      - value: '6'
+        newvalue: Not present
+      - value: '7'
+        newvalue: Lower layer down
+    - uuid: e1fa04062a484518b654be607fb38000
+      name: HA mode
+      mappings:
+      - value: '0'
+        newvalue: Standalone
+      - value: '1'
+        newvalue: Master
+      - value: '2'
+        newvalue: Slave
+    discovery_rules:
+    - uuid: 6bad581e935f4e3aab946885eb72efe0
+      name: Port discovery
+      type: DEPENDENT
+      key: fazvm.state.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fazvm.state.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFADMINSTATUS}'
+        - 1.3.6.1.2.1.2.2.1.7
+        - '0'
+        - '{#IFOPERSTATUS}'
+        - 1.3.6.1.2.1.2.2.1.8
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              if (!(valid(r['{#IFADMINSTATUS}']) && valid(r['{#IFOPERSTATUS}']))) continue;
+              rows.push(row);
+          }
+          return JSON.stringify(rows);
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: 6ee55c3fb0644fe19a868c770067425b
+        name: Port {#LABEL} • Admin state
+        type: DEPENDENT
+        key: fazvm.state.admin[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fazvm.state.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: state
+        - tag: interface
+          value: '{#LABEL}'
+        valuemap:
+          name: IF-MIB admin
+      - uuid: 02850e1f99654ef9b130e6180fdaba0d
+        name: Port {#LABEL} • Operational state
+        type: DEPENDENT
+        key: fazvm.state.oper[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fazvm.state.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.8.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: state
+        - tag: interface
+          value: '{#LABEL}'
+        valuemap:
+          name: IF-MIB oper
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#LABEL}'
+          value: '{$FAZVM.IF.MATCHES}'
+      trigger_prototypes:
+      - uuid: 88bd0ba4841a4713b05bccb0ec95d5e8
+        name: Expected interface {#LABEL} is down
+        expression: '{$FAZVM.LINK.ALERT:"{#LABEL}"}=1 and count(/FortiAnalyzer VM by SNMP/fazvm.state.oper[{#SNMPINDEX}],4m,"eq",2)>=3 and count(/FortiAnalyzer
+          VM by SNMP/fazvm.state.oper[{#SNMPINDEX}],4m,"ne",2)=0 and count(/FortiAnalyzer VM by SNMP/fazvm.state.admin[{#SNMPINDEX}],4m,"eq",1)>=3 and count(/FortiAnalyzer
+          VM by SNMP/fazvm.state.admin[{#SNMPINDEX}],4m,"ne",1)=0 and nodata(/FortiAnalyzer VM by SNMP/fazvm.state.oper[{#SNMPINDEX}],2m)=0 and nodata(/FortiAnalyzer
+          VM by SNMP/fazvm.state.admin[{#SNMPINDEX}],2m)=0'
+        priority: AVERAGE
+        dependencies:
+        - name: FortiAnalyzer VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAnalyzer VM by SNMP/fazvm.uptime,5m)=1
+    - uuid: 8cde2916530f4625bf4667dd3f55549c
+      name: Bandwidth discovery
+      type: DEPENDENT
+      key: fazvm.traffic.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fazvm.traffic.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFHCINOCTETS}'
+        - 1.3.6.1.2.1.31.1.1.1.6
+        - '0'
+        - '{#IFHCOUTOCTETS}'
+        - 1.3.6.1.2.1.31.1.1.1.10
+        - '0'
+        - '{#IFINOCTETS}'
+        - 1.3.6.1.2.1.2.2.1.10
+        - '0'
+        - '{#IFOUTOCTETS}'
+        - 1.3.6.1.2.1.2.2.1.16
+        - '0'
+        - '{#IFHIGHSPEED}'
+        - 1.3.6.1.2.1.31.1.1.1.15
+        - '0'
+        - '{#IFSPEED}'
+        - 1.3.6.1.2.1.2.2.1.5
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              var hc = valid(r['{#IFHCINOCTETS}']) && valid(r['{#IFHCOUTOCTETS}']);
+              if (!hc && !(valid(r['{#IFINOCTETS}']) && valid(r['{#IFOUTOCTETS}']))) continue;
+              var high = valid(r['{#IFHIGHSPEED}']) && (Number(r['{#IFHIGHSPEED}']) > 0 || !valid(r['{#IFSPEED}']));
+              row['{#RXOID}'] = hc ? '1.3.6.1.2.1.31.1.1.1.6' : '1.3.6.1.2.1.2.2.1.10';
+              row['{#TXOID}'] = hc ? '1.3.6.1.2.1.31.1.1.1.10' : '1.3.6.1.2.1.2.2.1.16';
+              row['{#SPEEDOID}'] = high ? '1.3.6.1.2.1.31.1.1.1.15' : '1.3.6.1.2.1.2.2.1.5';
+              row['{#SCALE}'] = high ? '1000000' : '1';
+              row['{#WIDTH}'] = hc ? '64' : '32';
+              rows.push(row);
+          }
+          return JSON.stringify(rows);
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: f0f707fcc45548c99d089bfd59db0897
+        name: Bandwidth {#LABEL} • Received
+        type: DEPENDENT
+        key: fazvm.traffic.rx[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fazvm.traffic.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - '{#RXOID}.{#SNMPINDEX}'
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: traffic
+        - tag: interface
+          value: '{#LABEL}'
+        - tag: counter-bits
+          value: '{#WIDTH}'
+        units: bps
+        description: Octet counter converted to bits per second. A counter reset or wrap can cause a gap. Check the counter-bits tag.
+      - uuid: c59e4b2ef66e4d9ca51e25cc0e489059
+        name: Bandwidth {#LABEL} • Sent
+        type: DEPENDENT
+        key: fazvm.traffic.tx[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fazvm.traffic.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - '{#TXOID}.{#SNMPINDEX}'
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: traffic
+        - tag: interface
+          value: '{#LABEL}'
+        - tag: counter-bits
+          value: '{#WIDTH}'
+        units: bps
+        description: Octet counter converted to bits per second. A counter reset or wrap can cause a gap. Check the counter-bits tag.
+      - uuid: 2fb3eafa1ab74034b5f82bb73a52c72d
+        name: Bandwidth {#LABEL} • Speed
+        type: DEPENDENT
+        key: fazvm.traffic.speed[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fazvm.traffic.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - '{#SPEEDOID}.{#SNMPINDEX}'
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '{#SCALE}'
+        tags:
+        - tag: component
+          value: traffic
+        - tag: interface
+          value: '{#LABEL}'
+        units: bps
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#LABEL}'
+          value: '{$FAZVM.IF.MATCHES}'
+      graph_prototypes:
+      - uuid: 7af0267882dd4372843f4337699e5a46
+        name: FortiAnalyzer VM bandwidth {#LABEL} (ifIndex {#SNMPINDEX})
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiAnalyzer VM by SNMP
+            key: fazvm.traffic.rx[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: 00896B
+          item:
+            host: FortiAnalyzer VM by SNMP
+            key: fazvm.traffic.tx[{#SNMPINDEX}]
+      trigger_prototypes:
+      - uuid: d129ca5eaebb4b278ef0543695ea3d32
+        name: High bandwidth on {#LABEL}
+        expression: last(/FortiAnalyzer VM by SNMP/fazvm.traffic.speed[{#SNMPINDEX}])>0 and nodata(/FortiAnalyzer VM by SNMP/fazvm.traffic.speed[{#SNMPINDEX}],3m)=0
+          and ((count(/FortiAnalyzer VM by SNMP/fazvm.traffic.rx[{#SNMPINDEX}],#3)=3 and min(/FortiAnalyzer VM by SNMP/fazvm.traffic.rx[{#SNMPINDEX}],#3)>last(/FortiAnalyzer
+          VM by SNMP/fazvm.traffic.speed[{#SNMPINDEX}])*{$FAZVM.UTIL.WARN}/100 and nodata(/FortiAnalyzer VM by SNMP/fazvm.traffic.rx[{#SNMPINDEX}],5m)=0)
+          or (count(/FortiAnalyzer VM by SNMP/fazvm.traffic.tx[{#SNMPINDEX}],#3)=3 and min(/FortiAnalyzer VM by SNMP/fazvm.traffic.tx[{#SNMPINDEX}],#3)>last(/FortiAnalyzer
+          VM by SNMP/fazvm.traffic.speed[{#SNMPINDEX}])*{$FAZVM.UTIL.WARN}/100 and nodata(/FortiAnalyzer VM by SNMP/fazvm.traffic.tx[{#SNMPINDEX}],5m)=0))
+        priority: WARNING
+        dependencies:
+        - name: FortiAnalyzer VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAnalyzer VM by SNMP/fazvm.uptime,5m)=1
+    - uuid: 172f40cd397a44558b1f3a73d4da2afa
+      name: Packet quality discovery
+      type: DEPENDENT
+      key: fazvm.quality.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fazvm.quality.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFINERRORS}'
+        - 1.3.6.1.2.1.2.2.1.14
+        - '0'
+        - '{#IFOUTERRORS}'
+        - 1.3.6.1.2.1.2.2.1.20
+        - '0'
+        - '{#IFINDISCARDS}'
+        - 1.3.6.1.2.1.2.2.1.13
+        - '0'
+        - '{#IFOUTDISCARDS}'
+        - 1.3.6.1.2.1.2.2.1.19
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              if (!(valid(r['{#IFINERRORS}']) && valid(r['{#IFOUTERRORS}']) && valid(r['{#IFINDISCARDS}']) && valid(r['{#IFOUTDISCARDS}']))) continue;
+              rows.push(row);
+          }
+          return JSON.stringify(rows);
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: 3ce47101e94d41e3bea32af999e67a2c
+        name: Packet quality {#LABEL} • Ingress errors
+        type: DEPENDENT
+        key: fazvm.quality.rx.errors[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fazvm.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.14.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      - uuid: f8c37cd3a1554055b6e7ad3a1e77700d
+        name: Packet quality {#LABEL} • Egress errors
+        type: DEPENDENT
+        key: fazvm.quality.tx.errors[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fazvm.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.20.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      - uuid: c8f9e2a469844194bace3b3cac87d932
+        name: Packet quality {#LABEL} • Ingress discards
+        type: DEPENDENT
+        key: fazvm.quality.rx.discards[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fazvm.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.13.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      - uuid: 30fd5e84f0734713a44edd04e9dcc648
+        name: Packet quality {#LABEL} • Egress discards
+        type: DEPENDENT
+        key: fazvm.quality.tx.discards[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fazvm.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.19.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#LABEL}'
+          value: '{$FAZVM.IF.MATCHES}'
+      graph_prototypes:
+      - uuid: 158dcfede4b449c38931dce7c00b9030
+        name: FortiAnalyzer VM errors and discards {#LABEL} (ifIndex {#SNMPINDEX})
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiAnalyzer VM by SNMP
+            key: fazvm.quality.rx.errors[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: 00896B
+          item:
+            host: FortiAnalyzer VM by SNMP
+            key: fazvm.quality.tx.errors[{#SNMPINDEX}]
+        - sortorder: '2'
+          color: CE6836
+          item:
+            host: FortiAnalyzer VM by SNMP
+            key: fazvm.quality.rx.discards[{#SNMPINDEX}]
+        - sortorder: '3'
+          color: 9551A6
+          item:
+            host: FortiAnalyzer VM by SNMP
+            key: fazvm.quality.tx.discards[{#SNMPINDEX}]
+      trigger_prototypes:
+      - uuid: 95e2c24cf07e4fe5b8fd8ef8315a78b7
+        name: Sustained errors on {#LABEL}
+        expression: (count(/FortiAnalyzer VM by SNMP/fazvm.quality.rx.errors[{#SNMPINDEX}],#3)=3 and min(/FortiAnalyzer VM by SNMP/fazvm.quality.rx.errors[{#SNMPINDEX}],#3)>{$FAZVM.ERRORS.WARN}
+          and nodata(/FortiAnalyzer VM by SNMP/fazvm.quality.rx.errors[{#SNMPINDEX}],5m)=0) or (count(/FortiAnalyzer VM by SNMP/fazvm.quality.tx.errors[{#SNMPINDEX}],#3)=3
+          and min(/FortiAnalyzer VM by SNMP/fazvm.quality.tx.errors[{#SNMPINDEX}],#3)>{$FAZVM.ERRORS.WARN} and nodata(/FortiAnalyzer VM by SNMP/fazvm.quality.tx.errors[{#SNMPINDEX}],5m)=0)
+        priority: WARNING
+        dependencies:
+        - name: FortiAnalyzer VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAnalyzer VM by SNMP/fazvm.uptime,5m)=1
+      - uuid: aab53dad90444c32ac37b0ea1c5b7c07
+        name: Sustained discards on {#LABEL}
+        expression: (count(/FortiAnalyzer VM by SNMP/fazvm.quality.rx.discards[{#SNMPINDEX}],#3)=3 and min(/FortiAnalyzer VM by SNMP/fazvm.quality.rx.discards[{#SNMPINDEX}],#3)>{$FAZVM.DISCARDS.WARN}
+          and nodata(/FortiAnalyzer VM by SNMP/fazvm.quality.rx.discards[{#SNMPINDEX}],5m)=0) or (count(/FortiAnalyzer VM by SNMP/fazvm.quality.tx.discards[{#SNMPINDEX}],#3)=3
+          and min(/FortiAnalyzer VM by SNMP/fazvm.quality.tx.discards[{#SNMPINDEX}],#3)>{$FAZVM.DISCARDS.WARN} and nodata(/FortiAnalyzer VM by SNMP/fazvm.quality.tx.discards[{#SNMPINDEX}],5m)=0)
+        priority: WARNING
+        dependencies:
+        - name: FortiAnalyzer VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAnalyzer VM by SNMP/fazvm.uptime,5m)=1
+    - uuid: 3d7b536a7bc8408a8b74b782b857d86d
+      name: ADOM discovery
+      type: DEPENDENT
+      key: fazvm.adom.discovery
+      master_item:
+        key: fazvm.adom.walk
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.103.5.2.1.2
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.103.5.2.1.10
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.4.1.12356.103.5.2.1.11
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.4.1.12356.103.5.2.1.14
+        - '0'
+        - '{#C4}'
+        - 1.3.6.1.4.1.12356.103.5.2.1.15
+        - '0'
+        - '{#C5}'
+        - 1.3.6.1.4.1.12356.103.5.2.1.18
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[0-9]+$/.test(id)) continue;
+              for (var n = 1; n <= 5; n++) {
+                  if (/^[0-9]+$/.test(String(r['{#C' + n + '}']))) {
+                      var label = String(r['{#C0}'] || '').trim() || 'index ' + id;
+                      rows.push({'{#SNMPINDEX}': id, '{#LABEL}': label});
+                      break;
+                  }
+              }
+          }
+          return JSON.stringify(rows);
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: b98170ae397e4176a2c0f063f2499bc0
+        name: ADOM {#LABEL} • Logs received per second, last minute
+        key: fazvm.adom.rate[{#SNMPINDEX}]
+        type: DEPENDENT
+        value_type: FLOAT
+        history: 14d
+        tags:
+        - tag: component
+          value: adom
+        - tag: adom
+          value: '{#LABEL}'
+        master_item:
+          key: fazvm.adom.walk
+        units: '!logs/s'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.103.5.2.1.10.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MATCHES_REGEX
+          parameters:
+          - ^[0-9]+$
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.01'
+          error_handler: DISCARD_VALUE
+      - uuid: 946a7fea1e6e49cf894a5875ab0719b2
+        name: ADOM {#LABEL} • Archive retention policy
+        key: fazvm.adom.archive.retention[{#SNMPINDEX}]
+        type: DEPENDENT
+        value_type: UNSIGNED
+        history: 14d
+        tags:
+        - tag: component
+          value: adom
+        - tag: adom
+          value: '{#LABEL}'
+        master_item:
+          key: fazvm.adom.walk
+        units: '!days'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.103.5.2.1.11.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MATCHES_REGEX
+          parameters:
+          - ^[0-9]+$
+          error_handler: DISCARD_VALUE
+      - uuid: 7ae8e424c66545de8223422b199931bc
+        name: ADOM {#LABEL} • Archive quota used
+        key: fazvm.adom.archive.percent[{#SNMPINDEX}]
+        type: DEPENDENT
+        value_type: FLOAT
+        history: 14d
+        tags:
+        - tag: component
+          value: adom
+        - tag: adom
+          value: '{#LABEL}'
+        master_item:
+          key: fazvm.adom.walk
+        units: '%'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.103.5.2.1.14.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MATCHES_REGEX
+          parameters:
+          - ^[0-9]+$
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.1'
+          error_handler: DISCARD_VALUE
+      - uuid: 820f0505d26a455193ca77dc39720315
+        name: ADOM {#LABEL} • Analytics retention policy
+        key: fazvm.adom.analytics.retention[{#SNMPINDEX}]
+        type: DEPENDENT
+        value_type: UNSIGNED
+        history: 14d
+        tags:
+        - tag: component
+          value: adom
+        - tag: adom
+          value: '{#LABEL}'
+        master_item:
+          key: fazvm.adom.walk
+        units: '!days'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.103.5.2.1.15.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MATCHES_REGEX
+          parameters:
+          - ^[0-9]+$
+          error_handler: DISCARD_VALUE
+      - uuid: db944fd74e904f54a09c345bb9d0b861
+        name: ADOM {#LABEL} • Analytics quota used
+        key: fazvm.adom.analytics.percent[{#SNMPINDEX}]
+        type: DEPENDENT
+        value_type: FLOAT
+        history: 14d
+        tags:
+        - tag: component
+          value: adom
+        - tag: adom
+          value: '{#LABEL}'
+        master_item:
+          key: fazvm.adom.walk
+        units: '%'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.103.5.2.1.18.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MATCHES_REGEX
+          parameters:
+          - ^[0-9]+$
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.1'
+          error_handler: DISCARD_VALUE
+      graph_prototypes:
+      - uuid: 9f8935aa225746159058e1ed0bee6641
+        name: ADOM {#LABEL} (index {#SNMPINDEX})
+        graph_items:
+        - sortorder: '0'
+          color: 1C73CD
+          item:
+            host: FortiAnalyzer VM by SNMP
+            key: fazvm.adom.archive.percent[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: E38C21
+          item:
+            host: FortiAnalyzer VM by SNMP
+            key: fazvm.adom.analytics.percent[{#SNMPINDEX}]
+    - uuid: 2ddfd67b7f1e43cabebb35254c66b0d7
+      name: Log source discovery
+      type: DEPENDENT
+      key: fazvm.device.discovery
+      master_item:
+        key: fazvm.device.walk
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.103.6.2.1.2
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.103.6.2.1.25
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.4.1.12356.103.6.2.1.26
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.4.1.12356.103.6.2.1.28
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[0-9]+$/.test(id)) continue;
+              for (var n = 1; n <= 3; n++) {
+                  if (/^[0-9]+$/.test(String(r['{#C' + n + '}']))) {
+                      var label = String(r['{#C0}'] || '').trim() || 'index ' + id;
+                      rows.push({'{#SNMPINDEX}': id, '{#LABEL}': label});
+                      break;
+                  }
+              }
+          }
+          return JSON.stringify(rows);
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: 4bdf5a9af72c408aa80ed8b1ffa120b7
+        name: Log source {#LABEL} • Logs per second, last hour
+        key: fazvm.device.hour[{#SNMPINDEX}]
+        type: DEPENDENT
+        value_type: FLOAT
+        history: 14d
+        tags:
+        - tag: component
+          value: device
+        - tag: device
+          value: '{#LABEL}'
+        master_item:
+          key: fazvm.device.walk
+        units: '!logs/s'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.103.6.2.1.25.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MATCHES_REGEX
+          parameters:
+          - ^[0-9]+$
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.01'
+          error_handler: DISCARD_VALUE
+      - uuid: 72bf8f932785436581a1bbcaa8f8d59e
+        name: Log source {#LABEL} • Logs per second, last day
+        key: fazvm.device.day[{#SNMPINDEX}]
+        type: DEPENDENT
+        value_type: FLOAT
+        history: 14d
+        tags:
+        - tag: component
+          value: device
+        - tag: device
+          value: '{#LABEL}'
+        master_item:
+          key: fazvm.device.walk
+        units: '!logs/s'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.103.6.2.1.26.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MATCHES_REGEX
+          parameters:
+          - ^[0-9]+$
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.01'
+          error_handler: DISCARD_VALUE
+      - uuid: 1f8f903fdc514b4f9d3a668fc5894f3e
+        name: Log source {#LABEL} • Archive disk usage
+        key: fazvm.device.archive[{#SNMPINDEX}]
+        type: DEPENDENT
+        value_type: UNSIGNED
+        history: 14d
+        tags:
+        - tag: component
+          value: device
+        - tag: device
+          value: '{#LABEL}'
+        master_item:
+          key: fazvm.device.walk
+        units: '!MB'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.103.6.2.1.28.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MATCHES_REGEX
+          parameters:
+          - ^[0-9]+$
+          error_handler: DISCARD_VALUE
+      graph_prototypes:
+      - uuid: 9a5e2d2cac9c45dc902fdfb7d157102c
+        name: Log source {#LABEL} (index {#SNMPINDEX})
+        graph_items:
+        - sortorder: '0'
+          color: 1C73CD
+          item:
+            host: FortiAnalyzer VM by SNMP
+            key: fazvm.device.hour[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: E38C21
+          item:
+            host: FortiAnalyzer VM by SNMP
+            key: fazvm.device.day[{#SNMPINDEX}]
+    - uuid: 399f69996abc4db989a4f4ec48828ba5
+      name: Forwarding target discovery
+      type: DEPENDENT
+      key: fazvm.forward.discovery
+      master_item:
+        key: fazvm.forward.walk
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.103.2.1.19.1.2
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.103.2.1.19.1.3
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[0-9]+$/.test(id)) continue;
+              for (var n = 1; n <= 1; n++) {
+                  if (/^[0-9]+$/.test(String(r['{#C' + n + '}']))) {
+                      var label = String(r['{#C0}'] || '').trim() || 'index ' + id;
+                      rows.push({'{#SNMPINDEX}': id, '{#LABEL}': label});
+                      break;
+                  }
+              }
+          }
+          return JSON.stringify(rows);
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: f94c5eaf88044597be123d76f192dc89
+        name: Forwarding target {#LABEL} • Forwarded log rate
+        key: fazvm.forward.rate[{#SNMPINDEX}]
+        type: DEPENDENT
+        value_type: FLOAT
+        history: 14d
+        tags:
+        - tag: component
+          value: forward
+        - tag: forward
+          value: '{#LABEL}'
+        master_item:
+          key: fazvm.forward.walk
+        units: '!logs/s'
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.103.2.1.19.1.3.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MATCHES_REGEX
+          parameters:
+          - ^[0-9]+$
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '0.01'
+          error_handler: DISCARD_VALUE
+      graph_prototypes:
+      - uuid: 21de4ff0b2e742d2a7bc18d9a3214806
+        name: Forwarding target {#LABEL} (index {#SNMPINDEX})
+        graph_items:
+        - sortorder: '0'
+          color: 1C73CD
+          item:
+            host: FortiAnalyzer VM by SNMP
+            key: fazvm.forward.rate[{#SNMPINDEX}]
+    dashboards:
+    - uuid: 3c9d5d4e2e23425d9022ec158da70fc5
+      name: FortiAnalyzer VM overview
+      pages:
+      - name: System
+        widgets:
+        - type: item
+          name: Uptime
+          x: '0'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              key: fazvm.uptime
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '0'
+        - type: item
+          name: CPU
+          x: '18'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              key: fazvm.cpu
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '0'
+        - type: item
+          name: Memory
+          x: '36'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              key: fazvm.memory.percent
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '0'
+        - type: item
+          name: Disk
+          x: '54'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              key: fazvm.disk.percent
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '0'
+        - type: item
+          name: Firmware
+          x: '0'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              key: fazvm.version
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '3'
+        - type: item
+          name: Interfaces
+          x: '18'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              key: fazvm.state.rows
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '3'
+        - type: item
+          name: ADOM rows
+          x: '36'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              key: fazvm.adom.rows
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '3'
+        - type: item
+          name: Device rows
+          x: '54'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              key: fazvm.device.rows
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '3'
+        - type: graph
+          x: '0'
+          y: '6'
+          width: '36'
+          height: '6'
+          fields:
+          - type: GRAPH
+            name: graphid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              name: FortiAnalyzer VM resource utilization
+          - type: STRING
+            name: reference
+            value: FAZG1
+        - type: graph
+          x: '36'
+          y: '6'
+          width: '36'
+          height: '6'
+          fields:
+          - type: GRAPH
+            name: graphid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              name: FortiAnalyzer VM storage in MB
+          - type: STRING
+            name: reference
+            value: FAZG2
+      - name: Logging
+        widgets:
+        - type: item
+          name: Received
+          x: '0'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              key: fazvm.logs.rate
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '0'
+        - type: item
+          name: Indexed
+          x: '18'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              key: fazvm.logs.index
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '0'
+        - type: item
+          name: Lag
+          x: '36'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              key: fazvm.logs.lag
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '0'
+        - type: item
+          name: Forwarding targets
+          x: '54'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              key: fazvm.forward.rows
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '0'
+        - type: item
+          name: Today
+          x: '0'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              key: fazvm.volume.today
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '3'
+        - type: item
+          name: Yesterday
+          x: '18'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              key: fazvm.volume.yesterday
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '3'
+        - type: item
+          name: Seven-day average
+          x: '36'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              key: fazvm.volume.week
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '3'
+        - type: item
+          name: Reported devices
+          x: '54'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              key: fazvm.device.count
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '3'
+        - type: graph
+          x: '0'
+          y: '6'
+          width: '36'
+          height: '6'
+          fields:
+          - type: GRAPH
+            name: graphid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              name: FortiAnalyzer VM log rates
+          - type: STRING
+            name: reference
+            value: FAZG3
+        - type: graph
+          x: '36'
+          y: '6'
+          width: '36'
+          height: '6'
+          fields:
+          - type: GRAPH
+            name: graphid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              name: FortiAnalyzer VM indexing lag
+          - type: STRING
+            name: reference
+            value: FAZG4
+      - name: ADOMs and log sources
+        widgets:
+        - type: graphprototype
+          x: '0'
+          y: '0'
+          width: '72'
+          height: '6'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              name: ADOM {#LABEL} (index {#SNMPINDEX})
+          - type: STRING
+            name: reference
+            value: FAZV0
+          - type: INTEGER
+            name: columns
+            value: '2'
+          - type: INTEGER
+            name: rows
+            value: '1'
+        - type: graphprototype
+          x: '0'
+          y: '6'
+          width: '72'
+          height: '6'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              name: Log source {#LABEL} (index {#SNMPINDEX})
+          - type: STRING
+            name: reference
+            value: FAZV1
+          - type: INTEGER
+            name: columns
+            value: '2'
+          - type: INTEGER
+            name: rows
+            value: '1'
+        - type: graphprototype
+          x: '0'
+          y: '12'
+          width: '72'
+          height: '6'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              name: Forwarding target {#LABEL} (index {#SNMPINDEX})
+          - type: STRING
+            name: reference
+            value: FAZV2
+          - type: INTEGER
+            name: columns
+            value: '2'
+          - type: INTEGER
+            name: rows
+            value: '1'
+      - name: Bandwidth
+        widgets:
+        - type: graphprototype
+          x: '0'
+          y: '0'
+          width: '72'
+          height: '15'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              name: FortiAnalyzer VM bandwidth {#LABEL} (ifIndex {#SNMPINDEX})
+          - type: STRING
+            name: reference
+            value: FAZA2
+          - type: INTEGER
+            name: columns
+            value: '2'
+          - type: INTEGER
+            name: rows
+            value: '3'
+      - name: Errors and discards
+        widgets:
+        - type: graphprototype
+          x: '0'
+          y: '0'
+          width: '72'
+          height: '15'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiAnalyzer VM by SNMP
+              name: FortiAnalyzer VM errors and discards {#LABEL} (ifIndex {#SNMPINDEX})
+          - type: STRING
+            name: reference
+            value: FAZA3
+          - type: INTEGER
+            name: columns
+            value: '2'
+          - type: INTEGER
+            name: rows
+            value: '3'
+  graphs:
+  - uuid: 4e69faae29eb4e158de9fb76067c54a9
+    name: FortiAnalyzer VM resource utilization
+    graph_items:
+    - sortorder: '0'
+      color: 1C73CD
+      item:
+        host: FortiAnalyzer VM by SNMP
+        key: fazvm.cpu
+    - sortorder: '1'
+      color: E38C21
+      item:
+        host: FortiAnalyzer VM by SNMP
+        key: fazvm.memory.percent
+    - sortorder: '2'
+      color: 138B67
+      item:
+        host: FortiAnalyzer VM by SNMP
+        key: fazvm.disk.percent
+  - uuid: bb56a30128c645aa8841f2e4979a6b68
+    name: FortiAnalyzer VM storage in MB
+    graph_items:
+    - sortorder: '0'
+      color: 1C73CD
+      item:
+        host: FortiAnalyzer VM by SNMP
+        key: fazvm.disk.used
+    - sortorder: '1'
+      color: E38C21
+      item:
+        host: FortiAnalyzer VM by SNMP
+        key: fazvm.disk.capacity
+  - uuid: cb6e8bdb8bd349af82258c241bc35435
+    name: FortiAnalyzer VM log rates
+    graph_items:
+    - sortorder: '0'
+      color: 1C73CD
+      item:
+        host: FortiAnalyzer VM by SNMP
+        key: fazvm.logs.precise
+    - sortorder: '1'
+      color: E38C21
+      item:
+        host: FortiAnalyzer VM by SNMP
+        key: fazvm.logs.index
+  - uuid: 21cddd127767460dac361195fc7e2ab1
+    name: FortiAnalyzer VM indexing lag
+    graph_items:
+    - sortorder: '0'
+      color: 1C73CD
+      item:
+        host: FortiAnalyzer VM by SNMP
+        key: fazvm.logs.lag

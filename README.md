@@ -16,6 +16,12 @@ Release notes for [FortiExtender 1.0.0](docs/releases/fortiextender-1.0.0.md), [
 
 The latest development files are [FortiSwitch](templates/fortiswitch.yaml), [FortiGate](templates/fortigate.yaml) and [FortiExtender](templates/fortiextender.yaml) on `main`. Extract the ZIP before importing. Keep **Delete missing** off during upgrades.
 
+## VM pilots for field testing
+
+[FortiAnalyzer VM 0.1.0](templates/fortianalyzer.yaml) and [FortiManager VM 0.1.0](templates/fortimanager.yaml) are separate templates on `main`. Both passed simulated polling on Zabbix 7.4.14. Field verification is pending. The stable ZIP above contains the three released products.
+
+Start with the [VM guide](docs/forti-vm.md), [standalone probe](tools/probe_forti_vm.py) and [read-only verification SQL](tools/verify-forti-vm.sql).
+
 ## FortiExtender by SNMP
 
 The [101G field check](docs/fortiextender.md#101g-field-results) on firmware 7.6.5 build 520 confirmed all five discovery rules, 101 discovered items, zero unsupported items, four dashboard pages and seven populated inventory fields. See the [read-only probe](tools/probe_fortiextender.py) and [verification checklist](docs/fortiextender.md#101g-verification-checklist) for interface, cellular and data usage checks.

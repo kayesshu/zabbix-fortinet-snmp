@@ -1,0 +1,2071 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+  - uuid: cf925358f2e04d18b7b877dab5bf387a
+    name: Templates/Network devices/Fortinet SNMP
+  templates:
+  - uuid: f1883eb1699641fc93d65d841237fc84
+    template: FortiManager VM by SNMP
+    name: FortiManager VM by SNMP
+    description: FortiManager VM SNMP pilot. Check the VM model and feature tables with the probe. SNMPv2c or v3, direct polling. Inventory can populate
+      seven fields.
+    groups:
+    - name: Templates/Network devices/Fortinet SNMP
+    items:
+    - uuid: 18068ab18ac543c9b2d64b308dc35c1f
+      name: SNMP agent uptime
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.3.0]
+      key: fmgvm.uptime
+      delay: 1m
+      history: 14d
+      value_type: UNSIGNED
+      tags:
+      - tag: component
+        value: system
+      units: uptime
+      preprocessing:
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+      description: Time since management subsystem initialization. TimeTicks wraps after about 497 days.
+      triggers:
+      - uuid: 77f8b20da8d64f57bb32564b592a6db4
+        name: FortiManager VM SNMP uptime missing for 5 minutes
+        expression: nodata(/FortiManager VM by SNMP/fmgvm.uptime,5m)=1
+        priority: HIGH
+    - uuid: f5a82a0e35d94894afec5d4847ea42c6
+      name: Model object ID
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.2.0]
+      key: fmgvm.objectid
+      delay: 1h
+      history: 14d
+      value_type: CHAR
+      tags:
+      - tag: component
+        value: system
+      trends: '0'
+      triggers:
+      - uuid: 0e5838e7492246b3ae315e233eb2da98
+        name: Unexpected model for FortiManager VM
+        expression: find(/FortiManager VM by SNMP/fmgvm.objectid,,"regexp","^[.]?1[.]3[.]6[.]1[.]4[.]1[.]12356[.]103[.]1[.]64$")=0
+        priority: WARNING
+        dependencies:
+        - name: FortiManager VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiManager VM by SNMP/fmgvm.uptime,5m)=1
+    - uuid: c3c378332ea048e590ecf590ddc5c37e
+      name: Port raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.2,1.3.6.1.2.1.2.2.1.7,1.3.6.1.2.1.2.2.1.8]
+      key: fmgvm.state.walk
+      delay: 1m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: 3869f93d69de41239372a96c252d1f4f
+      name: Port complete rows
+      type: DEPENDENT
+      key: fmgvm.state.rows
+      history: 14d
+      master_item:
+        key: fmgvm.state.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFADMINSTATUS}'
+        - 1.3.6.1.2.1.2.2.1.7
+        - '0'
+        - '{#IFOPERSTATUS}'
+        - 1.3.6.1.2.1.2.2.1.8
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              if (!(valid(r['{#IFADMINSTATUS}']) && valid(r['{#IFOPERSTATUS}']))) continue;
+              rows.push(row);
+          }
+          return rows.length;
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: 820dc7f9a4cd4a5a949508372b59d5db
+        name: Port data missing or below expected count
+        expression: '{$FMGVM.STATE.MIN}>0 and (nodata(/FortiManager VM by SNMP/fmgvm.state.rows,12m)=1 or (count(/FortiManager VM by SNMP/fmgvm.state.rows,#2)=2
+          and max(/FortiManager VM by SNMP/fmgvm.state.rows,#2)<{$FMGVM.STATE.MIN}))'
+        priority: WARNING
+        dependencies:
+        - name: FortiManager VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiManager VM by SNMP/fmgvm.uptime,5m)=1
+    - uuid: 252fef51115a41c089e9709848fb3187
+      name: Bandwidth raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.2,1.3.6.1.2.1.31.1.1.1.6,1.3.6.1.2.1.31.1.1.1.10,1.3.6.1.2.1.2.2.1.10,1.3.6.1.2.1.2.2.1.16,1.3.6.1.2.1.31.1.1.1.15,1.3.6.1.2.1.2.2.1.5]
+      key: fmgvm.traffic.walk
+      delay: '{$FMGVM.TRAFFIC.INTERVAL}'
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: 3168a8a97cd04ab89c1d3e40b51a5b95
+      name: Bandwidth complete rows
+      type: DEPENDENT
+      key: fmgvm.traffic.rows
+      history: 14d
+      master_item:
+        key: fmgvm.traffic.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFHCINOCTETS}'
+        - 1.3.6.1.2.1.31.1.1.1.6
+        - '0'
+        - '{#IFHCOUTOCTETS}'
+        - 1.3.6.1.2.1.31.1.1.1.10
+        - '0'
+        - '{#IFINOCTETS}'
+        - 1.3.6.1.2.1.2.2.1.10
+        - '0'
+        - '{#IFOUTOCTETS}'
+        - 1.3.6.1.2.1.2.2.1.16
+        - '0'
+        - '{#IFHIGHSPEED}'
+        - 1.3.6.1.2.1.31.1.1.1.15
+        - '0'
+        - '{#IFSPEED}'
+        - 1.3.6.1.2.1.2.2.1.5
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              var hc = valid(r['{#IFHCINOCTETS}']) && valid(r['{#IFHCOUTOCTETS}']);
+              if (!hc && !(valid(r['{#IFINOCTETS}']) && valid(r['{#IFOUTOCTETS}']))) continue;
+              var high = valid(r['{#IFHIGHSPEED}']) && (Number(r['{#IFHIGHSPEED}']) > 0 || !valid(r['{#IFSPEED}']));
+              row['{#RXOID}'] = hc ? '1.3.6.1.2.1.31.1.1.1.6' : '1.3.6.1.2.1.2.2.1.10';
+              row['{#TXOID}'] = hc ? '1.3.6.1.2.1.31.1.1.1.10' : '1.3.6.1.2.1.2.2.1.16';
+              row['{#SPEEDOID}'] = high ? '1.3.6.1.2.1.31.1.1.1.15' : '1.3.6.1.2.1.2.2.1.5';
+              row['{#SCALE}'] = high ? '1000000' : '1';
+              row['{#WIDTH}'] = hc ? '64' : '32';
+              rows.push(row);
+          }
+          return rows.length;
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: d9343c90197540b5bd1b2866367d390a
+        name: Bandwidth data missing or below expected count
+        expression: '{$FMGVM.TRAFFIC.MIN}>0 and (nodata(/FortiManager VM by SNMP/fmgvm.traffic.rows,12m)=1 or (count(/FortiManager VM by SNMP/fmgvm.traffic.rows,#2)=2
+          and max(/FortiManager VM by SNMP/fmgvm.traffic.rows,#2)<{$FMGVM.TRAFFIC.MIN}))'
+        priority: WARNING
+        dependencies:
+        - name: FortiManager VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiManager VM by SNMP/fmgvm.uptime,5m)=1
+    - uuid: 27c3daa1bf2d4342a6f3be037a166592
+      name: Packet quality raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.2,1.3.6.1.2.1.2.2.1.14,1.3.6.1.2.1.2.2.1.20,1.3.6.1.2.1.2.2.1.13,1.3.6.1.2.1.2.2.1.19]
+      key: fmgvm.quality.walk
+      delay: 1m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: bae9a7993442466285cd0c4e38614535
+      name: Packet quality complete rows
+      type: DEPENDENT
+      key: fmgvm.quality.rows
+      history: 14d
+      master_item:
+        key: fmgvm.quality.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFINERRORS}'
+        - 1.3.6.1.2.1.2.2.1.14
+        - '0'
+        - '{#IFOUTERRORS}'
+        - 1.3.6.1.2.1.2.2.1.20
+        - '0'
+        - '{#IFINDISCARDS}'
+        - 1.3.6.1.2.1.2.2.1.13
+        - '0'
+        - '{#IFOUTDISCARDS}'
+        - 1.3.6.1.2.1.2.2.1.19
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              if (!(valid(r['{#IFINERRORS}']) && valid(r['{#IFOUTERRORS}']) && valid(r['{#IFINDISCARDS}']) && valid(r['{#IFOUTDISCARDS}']))) continue;
+              rows.push(row);
+          }
+          return rows.length;
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: e0d22eed0b9e4e2482f1cb559d94e235
+        name: Packet quality data missing or below expected count
+        expression: '{$FMGVM.QUALITY.MIN}>0 and (nodata(/FortiManager VM by SNMP/fmgvm.quality.rows,12m)=1 or (count(/FortiManager VM by SNMP/fmgvm.quality.rows,#2)=2
+          and max(/FortiManager VM by SNMP/fmgvm.quality.rows,#2)<{$FMGVM.QUALITY.MIN}))'
+        priority: WARNING
+        dependencies:
+        - name: FortiManager VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiManager VM by SNMP/fmgvm.uptime,5m)=1
+    - uuid: 85a639e993604f35bc0beeb9feef4bc0
+      name: Inventory type
+      key: fmgvm.inventory.type
+      type: DEPENDENT
+      value_type: CHAR
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      master_item:
+        key: fmgvm.objectid
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - ^\.?1\.3\.6\.1\.4\.1\.12356\.103\.1\.64$
+        - Management appliance
+        error_handler: DISCARD_VALUE
+      inventory_link: TYPE
+    - uuid: 3f336b2d0ec945e99bf949382473479e
+      name: Inventory vendor
+      key: fmgvm.inventory.vendor
+      type: DEPENDENT
+      value_type: CHAR
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      master_item:
+        key: fmgvm.objectid
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - ^\.?1\.3\.6\.1\.4\.1\.12356\.103\.1\.64$
+        - Fortinet
+        error_handler: DISCARD_VALUE
+      inventory_link: VENDOR
+    - uuid: 4607e61e16944ad6827cc6edfda76851
+      name: Inventory model
+      key: fmgvm.inventory.model
+      type: DEPENDENT
+      value_type: CHAR
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      master_item:
+        key: fmgvm.objectid
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - ^\.?1\.3\.6\.1\.4\.1\.12356\.103\.1\.64$
+        - FortiManager VM
+        error_handler: DISCARD_VALUE
+      inventory_link: MODEL
+    - uuid: c05b3517921f43278ab9cadfe0083c4b
+      name: System name
+      key: fmgvm.name
+      type: SNMP_AGENT
+      value_type: CHAR
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      inventory_link: NAME
+      snmp_oid: get[1.3.6.1.2.1.1.5.0]
+      delay: 1h
+    - uuid: 04f510f1bf6e4c41b1b3326e455cf76f
+      name: Firmware version
+      key: fmgvm.version
+      type: SNMP_AGENT
+      value_type: CHAR
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      inventory_link: OS_FULL
+      snmp_oid: get[1.3.6.1.4.1.12356.103.2.1.7.0]
+      delay: 1h
+    - uuid: 5bf9400acea44a2e8532b8b3884072b6
+      name: Operating system
+      key: fmgvm.inventory.os
+      type: DEPENDENT
+      value_type: CHAR
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      master_item:
+        key: fmgvm.version
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - (?i)(?:^|[^0-9.])v?([0-9]+\.[0-9]+\.[0-9]+)(?:[^0-9.]|$)
+        - FortiManager \1
+        error_handler: DISCARD_VALUE
+      inventory_link: OS
+    - uuid: 9c760e26cef747de9c5c3bc90bba6a8d
+      name: Serial number raw walk
+      key: fmgvm.serial.walk
+      type: SNMP_AGENT
+      value_type: TEXT
+      history: '0'
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.4.1.12356.100.1.1.1]
+      delay: 1h
+    - uuid: 8d96a64f9e084bfcb888c6b9bac19e72
+      name: Serial number
+      key: fmgvm.serial
+      type: DEPENDENT
+      value_type: CHAR
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      master_item:
+        key: fmgvm.serial.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.100.1.1.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: NOT_MATCHES_REGEX
+        parameters:
+        - (?i)^\s*(?:unknown|none|n/a|0+|no such .*)?\s*$
+        error_handler: DISCARD_VALUE
+      inventory_link: SERIALNO_A
+    - uuid: df460ec2f41e40a7b4daac997efff69b
+      name: CPU utilization
+      key: fmgvm.cpu
+      type: SNMP_AGENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: system
+      units: '%'
+      preprocessing:
+      - type: IN_RANGE
+        parameters:
+        - '0'
+        - '100'
+        error_handler: DISCARD_VALUE
+      snmp_oid: get[1.3.6.1.4.1.12356.103.2.1.1.0]
+      delay: 1m
+      triggers:
+      - uuid: a4ef015cea7e49a695066c0b0ca0972f
+        name: High cpu utilization
+        expression: count(/FortiManager VM by SNMP/fmgvm.cpu,#3)=3 and min(/FortiManager VM by SNMP/fmgvm.cpu,#3)>{$FMGVM.CPU.WARN} and nodata(/FortiManager
+          VM by SNMP/fmgvm.cpu,5m)=0
+        priority: WARNING
+        dependencies:
+        - name: FortiManager VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiManager VM by SNMP/fmgvm.uptime,5m)=1
+    - uuid: 31b60aebda724e43bb22d4bf02b3bc1d
+      name: Memory used
+      key: fmgvm.memory.used
+      type: SNMP_AGENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: system
+      units: '!KB'
+      snmp_oid: get[1.3.6.1.4.1.12356.103.2.1.2.0]
+      delay: 1m
+    - uuid: 29d65500f7fb4a76bb9b18e7cef808f7
+      name: Memory capacity
+      key: fmgvm.memory.capacity
+      type: SNMP_AGENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: system
+      units: '!KB'
+      snmp_oid: get[1.3.6.1.4.1.12356.103.2.1.3.0]
+      delay: 1m
+    - uuid: 713c8fc8cedb4dc1b4317519be38b03c
+      name: Memory utilization
+      key: fmgvm.memory.percent
+      type: CALCULATED
+      value_type: FLOAT
+      history: 14d
+      tags:
+      - tag: component
+        value: system
+      units: '%'
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '0'
+        - not enough data at "last\(
+        error_handler: DISCARD_VALUE
+      - type: IN_RANGE
+        parameters:
+        - '0'
+        - '100'
+        error_handler: DISCARD_VALUE
+      delay: 1m
+      params: 100*last(//fmgvm.memory.used)/max(last(//fmgvm.memory.capacity),1)+101*(last(//fmgvm.memory.capacity)=0)+101*(nodata(//fmgvm.memory.used,5m)+nodata(//fmgvm.memory.capacity,5m))
+      description: Requires fresh used and capacity samples. Discards an empty initial calculation, zero capacity and values outside 0–100%. Memory capacity
+        includes swap.
+      triggers:
+      - uuid: ae8553f0b0c84a8598e2360cf15d40d2
+        name: High memory utilization
+        expression: count(/FortiManager VM by SNMP/fmgvm.memory.percent,#3)=3 and min(/FortiManager VM by SNMP/fmgvm.memory.percent,#3)>{$FMGVM.MEMORY.WARN}
+          and nodata(/FortiManager VM by SNMP/fmgvm.memory.percent,5m)=0 and nodata(/FortiManager VM by SNMP/fmgvm.memory.used,5m)=0 and nodata(/FortiManager
+          VM by SNMP/fmgvm.memory.capacity,5m)=0
+        priority: WARNING
+        dependencies:
+        - name: FortiManager VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiManager VM by SNMP/fmgvm.uptime,5m)=1
+      - uuid: 9701aabdd8cc4c828d21663ee45b5c0f
+        name: Memory utilization missing for 10 minutes
+        priority: WARNING
+        expression: nodata(/FortiManager VM by SNMP/fmgvm.memory.percent,10m)=1
+        dependencies:
+        - name: FortiManager VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiManager VM by SNMP/fmgvm.uptime,5m)=1
+    - uuid: 8287fc414eb44d70b221105e34c578c8
+      name: Disk used
+      key: fmgvm.disk.used
+      type: SNMP_AGENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: system
+      units: '!MB'
+      snmp_oid: get[1.3.6.1.4.1.12356.103.2.1.4.0]
+      delay: 1m
+    - uuid: 8dd99ab3bc8b44808acf17d54d918ec6
+      name: Disk capacity
+      key: fmgvm.disk.capacity
+      type: SNMP_AGENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: system
+      units: '!MB'
+      snmp_oid: get[1.3.6.1.4.1.12356.103.2.1.5.0]
+      delay: 1m
+    - uuid: 7daf7d90b14143a2b3a88b14b5ce2ab7
+      name: Disk utilization
+      key: fmgvm.disk.percent
+      type: CALCULATED
+      value_type: FLOAT
+      history: 14d
+      tags:
+      - tag: component
+        value: system
+      units: '%'
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '0'
+        - not enough data at "last\(
+        error_handler: DISCARD_VALUE
+      - type: IN_RANGE
+        parameters:
+        - '0'
+        - '100'
+        error_handler: DISCARD_VALUE
+      delay: 1m
+      params: 100*last(//fmgvm.disk.used)/max(last(//fmgvm.disk.capacity),1)+101*(last(//fmgvm.disk.capacity)=0)+101*(nodata(//fmgvm.disk.used,5m)+nodata(//fmgvm.disk.capacity,5m))
+      description: Requires fresh used and capacity samples. Discards an empty initial calculation, zero capacity and values outside 0–100%.
+      triggers:
+      - uuid: 442584252cf8461a97f1d10c2c09e4d3
+        name: High disk utilization
+        expression: count(/FortiManager VM by SNMP/fmgvm.disk.percent,#3)=3 and min(/FortiManager VM by SNMP/fmgvm.disk.percent,#3)>{$FMGVM.DISK.WARN} and
+          nodata(/FortiManager VM by SNMP/fmgvm.disk.percent,5m)=0 and nodata(/FortiManager VM by SNMP/fmgvm.disk.used,5m)=0 and nodata(/FortiManager VM
+          by SNMP/fmgvm.disk.capacity,5m)=0
+        priority: WARNING
+        dependencies:
+        - name: FortiManager VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiManager VM by SNMP/fmgvm.uptime,5m)=1
+      - uuid: 721bb457fa9440c6bbbe0f97e1c53454
+        name: Disk utilization missing for 10 minutes
+        priority: WARNING
+        expression: nodata(/FortiManager VM by SNMP/fmgvm.disk.percent,10m)=1
+        dependencies:
+        - name: FortiManager VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiManager VM by SNMP/fmgvm.uptime,5m)=1
+    - uuid: 79ec0dd482504c35a2a9923a219446bc
+      name: Management summary raw walk
+      key: fmgvm.managed.walk
+      type: SNMP_AGENT
+      value_type: TEXT
+      history: '0'
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.4.1.12356.103.5.1.2,1.3.6.1.4.1.12356.103.6.1.1,1.3.6.1.4.1.12356.103.6.1.2,1.3.6.1.4.1.12356.103.9.1.1]
+      delay: 5m
+    - uuid: 8dbceaf6226d4b0d9ca3d7533348e537
+      name: Reported ADOMs
+      key: fmgvm.adom.count
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: management
+      master_item:
+        key: fmgvm.managed.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.103.5.1.2.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+    - uuid: 9c13bc4258f14af9b3698f66c6fae845
+      name: Reported devices
+      key: fmgvm.device.count
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: management
+      master_item:
+        key: fmgvm.managed.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.103.6.1.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+    - uuid: 1b57129926f448cf9a6aaa08382a39db
+      name: Reported VDOMs
+      key: fmgvm.vdom.count
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: management
+      master_item:
+        key: fmgvm.managed.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.103.6.1.2.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+    - uuid: 402862fba0a14a78b378f95a89ec05cc
+      name: HA mode
+      key: fmgvm.ha.mode
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: management
+      master_item:
+        key: fmgvm.managed.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.103.9.1.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      valuemap:
+        name: HA mode
+    - uuid: c5c4c49088774017b1a36ae897cefd46
+      name: ADOM raw walk
+      key: fmgvm.adom.walk
+      type: SNMP_AGENT
+      value_type: TEXT
+      history: '0'
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.4.1.12356.103.5.2.1.2,1.3.6.1.4.1.12356.103.5.2.1.5,1.3.6.1.4.1.12356.103.5.2.1.6]
+      delay: 5m
+    - uuid: a8b2ca5835224a56ba9dd8e14a78add6
+      name: ADOM rows
+      key: fmgvm.adom.rows
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: collection
+      master_item:
+        key: fmgvm.adom.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.103.5.2.1.2
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.103.5.2.1.5
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.4.1.12356.103.5.2.1.6
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[0-9]+$/.test(id)) continue;
+              for (var n = 1; n <= 2; n++) {
+                  if (/^[0-9]+$/.test(String(r['{#C' + n + '}']))) {
+                      var label = String(r['{#C0}'] || '').trim() || 'index ' + id;
+                      rows.push({'{#SNMPINDEX}': id, '{#LABEL}': label});
+                      break;
+                  }
+              }
+          }
+          return rows.length;
+        error_handler: DISCARD_VALUE
+    - uuid: 1b776deff7ea488e8046f4d2c6c43843
+      name: Managed device raw walk
+      key: fmgvm.device.walk
+      type: SNMP_AGENT
+      value_type: TEXT
+      history: '0'
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.4.1.12356.103.6.2.1.2,1.3.6.1.4.1.12356.103.6.2.1.12,1.3.6.1.4.1.12356.103.6.2.1.13,1.3.6.1.4.1.12356.103.6.2.1.14,1.3.6.1.4.1.12356.103.6.2.1.15]
+      delay: 5m
+    - uuid: b18d2cc3712e42ffad6621db88e12900
+      name: Managed device rows
+      key: fmgvm.device.rows
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: collection
+      master_item:
+        key: fmgvm.device.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.103.6.2.1.2
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.103.6.2.1.12
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.4.1.12356.103.6.2.1.13
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.4.1.12356.103.6.2.1.14
+        - '0'
+        - '{#C4}'
+        - 1.3.6.1.4.1.12356.103.6.2.1.15
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[0-9]+$/.test(id)) continue;
+              for (var n = 1; n <= 4; n++) {
+                  if (/^[0-9]+$/.test(String(r['{#C' + n + '}']))) {
+                      var label = String(r['{#C0}'] || '').trim() || 'index ' + id;
+                      rows.push({'{#SNMPINDEX}': id, '{#LABEL}': label});
+                      break;
+                  }
+              }
+          }
+          return rows.length;
+        error_handler: DISCARD_VALUE
+    tags:
+    - tag: class
+      value: network
+    - tag: vendor
+      value: Fortinet
+    vendor:
+      name: Community
+      version: 7.4-0.1.0
+    macros:
+    - macro: '{$FMGVM.IF.MATCHES}'
+      value: ^.+$
+      description: Include interface names matching this regular expression.
+    - macro: '{$FMGVM.LINK.ALERT}'
+      value: '0'
+      description: Set {$FMGVM.LINK.ALERT:"port1"} to 1 on a host to require port1 up.
+    - macro: '{$FMGVM.ERRORS.WARN}'
+      value: '1'
+      description: Sustained errors per second in either direction.
+    - macro: '{$FMGVM.DISCARDS.WARN}'
+      value: '10'
+      description: Sustained discards per second in either direction.
+    - macro: '{$FMGVM.UTIL.WARN}'
+      value: '90'
+      description: Sustained bandwidth per direction as a percentage of the current nonzero link speed.
+    - macro: '{$FMGVM.STATE.MIN}'
+      value: '0'
+      description: Minimum expected complete state rows before filters.
+    - macro: '{$FMGVM.TRAFFIC.MIN}'
+      value: '0'
+      description: Set to the number of required counter pairs after checking the device. Zero disables the collection alert.
+    - macro: '{$FMGVM.QUALITY.MIN}'
+      value: '0'
+      description: Minimum expected complete quality rows before filters.
+    - macro: '{$FMGVM.TRAFFIC.INTERVAL}'
+      value: 15s
+      description: Short interval for 32-bit octet counters. Consider 1m on systems where all counters are 64-bit.
+    - macro: '{$FMGVM.CPU.WARN}'
+      value: '90'
+      description: Sustained cpu utilization warning threshold.
+    - macro: '{$FMGVM.MEMORY.WARN}'
+      value: '90'
+      description: Sustained memory utilization warning threshold.
+    - macro: '{$FMGVM.DISK.WARN}'
+      value: '90'
+      description: Sustained disk utilization warning threshold.
+    - macro: '{$FMGVM.DEVICE.CONNECTION.ALERT}'
+      value: '0'
+      description: Set to 1 after validating device statuses and removing stale devices.
+    - macro: '{$FMGVM.DEVICE.SYNC.ALERT}'
+      value: '0'
+      description: Set to 1 after validating device statuses and removing stale devices.
+    valuemaps:
+    - uuid: 611098b2613d413e993d443e9837154f
+      name: IF-MIB admin
+      mappings:
+      - value: '1'
+        newvalue: Up
+      - value: '2'
+        newvalue: Down
+      - value: '3'
+        newvalue: Testing
+    - uuid: 0df0b0a45d584b059532fea432727f1f
+      name: IF-MIB oper
+      mappings:
+      - value: '1'
+        newvalue: Up
+      - value: '2'
+        newvalue: Down
+      - value: '3'
+        newvalue: Testing
+      - value: '4'
+        newvalue: Unknown
+      - value: '5'
+        newvalue: Dormant
+      - value: '6'
+        newvalue: Not present
+      - value: '7'
+        newvalue: Lower layer down
+    - uuid: 6d518888e6014bfe8c502f0866bbb058
+      name: HA mode
+      mappings:
+      - value: '0'
+        newvalue: Standalone
+      - value: '1'
+        newvalue: Master
+      - value: '2'
+        newvalue: Slave
+    - uuid: 331b8728077340beb6c40432ba85cf6b
+      name: Connection state
+      mappings:
+      - value: '0'
+        newvalue: Unknown
+      - value: '1'
+        newvalue: Up
+      - value: '2'
+        newvalue: Down
+    - uuid: 2e475d3d563a48cd82bfb265b9ff586c
+      name: Database state
+      mappings:
+      - value: '0'
+        newvalue: Unknown
+      - value: '1'
+        newvalue: Not modified
+      - value: '2'
+        newvalue: Modified
+    - uuid: a61001a5a811426f853a7815e17b39c2
+      name: Configuration state
+      mappings:
+      - value: '0'
+        newvalue: Unknown
+      - value: '1'
+        newvalue: In sync
+      - value: '2'
+        newvalue: Out of sync
+    - uuid: 92b3e6098999469c86c7de39ef79942d
+      name: Device status
+      mappings:
+      - value: '0'
+        newvalue: None
+      - value: '1'
+        newvalue: Unknown
+      - value: '2'
+        newvalue: Checked in
+      - value: '3'
+        newvalue: In progress
+      - value: '4'
+        newvalue: Installed
+      - value: '5'
+        newvalue: Aborted
+      - value: '6'
+        newvalue: Scheduled
+      - value: '7'
+        newvalue: Retry
+      - value: '8'
+        newvalue: Canceled
+      - value: '9'
+        newvalue: Pending
+      - value: '10'
+        newvalue: Retrieved
+      - value: '11'
+        newvalue: Configuration changed
+      - value: '12'
+        newvalue: Sync failed
+      - value: '13'
+        newvalue: Timeout
+      - value: '14'
+        newvalue: Revision reverted
+      - value: '15'
+        newvalue: Auto updated
+    discovery_rules:
+    - uuid: 4714df64f69b46c99f76b14a9f638d36
+      name: Port discovery
+      type: DEPENDENT
+      key: fmgvm.state.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fmgvm.state.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFADMINSTATUS}'
+        - 1.3.6.1.2.1.2.2.1.7
+        - '0'
+        - '{#IFOPERSTATUS}'
+        - 1.3.6.1.2.1.2.2.1.8
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              if (!(valid(r['{#IFADMINSTATUS}']) && valid(r['{#IFOPERSTATUS}']))) continue;
+              rows.push(row);
+          }
+          return JSON.stringify(rows);
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: d0bf42e0995b421b868fe3055e2cb034
+        name: Port {#LABEL} • Admin state
+        type: DEPENDENT
+        key: fmgvm.state.admin[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fmgvm.state.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: state
+        - tag: interface
+          value: '{#LABEL}'
+        valuemap:
+          name: IF-MIB admin
+      - uuid: 692464c2543d48b2858c9120d1c717ce
+        name: Port {#LABEL} • Operational state
+        type: DEPENDENT
+        key: fmgvm.state.oper[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fmgvm.state.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.8.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: state
+        - tag: interface
+          value: '{#LABEL}'
+        valuemap:
+          name: IF-MIB oper
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#LABEL}'
+          value: '{$FMGVM.IF.MATCHES}'
+      trigger_prototypes:
+      - uuid: b9b031cda9ad4867a5644671647f25b2
+        name: Expected interface {#LABEL} is down
+        expression: '{$FMGVM.LINK.ALERT:"{#LABEL}"}=1 and count(/FortiManager VM by SNMP/fmgvm.state.oper[{#SNMPINDEX}],4m,"eq",2)>=3 and count(/FortiManager
+          VM by SNMP/fmgvm.state.oper[{#SNMPINDEX}],4m,"ne",2)=0 and count(/FortiManager VM by SNMP/fmgvm.state.admin[{#SNMPINDEX}],4m,"eq",1)>=3 and count(/FortiManager
+          VM by SNMP/fmgvm.state.admin[{#SNMPINDEX}],4m,"ne",1)=0 and nodata(/FortiManager VM by SNMP/fmgvm.state.oper[{#SNMPINDEX}],2m)=0 and nodata(/FortiManager
+          VM by SNMP/fmgvm.state.admin[{#SNMPINDEX}],2m)=0'
+        priority: AVERAGE
+        dependencies:
+        - name: FortiManager VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiManager VM by SNMP/fmgvm.uptime,5m)=1
+    - uuid: ecb070da5f6748ecb7f67e39cfc22f11
+      name: Bandwidth discovery
+      type: DEPENDENT
+      key: fmgvm.traffic.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fmgvm.traffic.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFHCINOCTETS}'
+        - 1.3.6.1.2.1.31.1.1.1.6
+        - '0'
+        - '{#IFHCOUTOCTETS}'
+        - 1.3.6.1.2.1.31.1.1.1.10
+        - '0'
+        - '{#IFINOCTETS}'
+        - 1.3.6.1.2.1.2.2.1.10
+        - '0'
+        - '{#IFOUTOCTETS}'
+        - 1.3.6.1.2.1.2.2.1.16
+        - '0'
+        - '{#IFHIGHSPEED}'
+        - 1.3.6.1.2.1.31.1.1.1.15
+        - '0'
+        - '{#IFSPEED}'
+        - 1.3.6.1.2.1.2.2.1.5
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              var hc = valid(r['{#IFHCINOCTETS}']) && valid(r['{#IFHCOUTOCTETS}']);
+              if (!hc && !(valid(r['{#IFINOCTETS}']) && valid(r['{#IFOUTOCTETS}']))) continue;
+              var high = valid(r['{#IFHIGHSPEED}']) && (Number(r['{#IFHIGHSPEED}']) > 0 || !valid(r['{#IFSPEED}']));
+              row['{#RXOID}'] = hc ? '1.3.6.1.2.1.31.1.1.1.6' : '1.3.6.1.2.1.2.2.1.10';
+              row['{#TXOID}'] = hc ? '1.3.6.1.2.1.31.1.1.1.10' : '1.3.6.1.2.1.2.2.1.16';
+              row['{#SPEEDOID}'] = high ? '1.3.6.1.2.1.31.1.1.1.15' : '1.3.6.1.2.1.2.2.1.5';
+              row['{#SCALE}'] = high ? '1000000' : '1';
+              row['{#WIDTH}'] = hc ? '64' : '32';
+              rows.push(row);
+          }
+          return JSON.stringify(rows);
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: 273af109fcc743e99e07bbeebd30d731
+        name: Bandwidth {#LABEL} • Received
+        type: DEPENDENT
+        key: fmgvm.traffic.rx[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fmgvm.traffic.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - '{#RXOID}.{#SNMPINDEX}'
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: traffic
+        - tag: interface
+          value: '{#LABEL}'
+        - tag: counter-bits
+          value: '{#WIDTH}'
+        units: bps
+        description: Octet counter converted to bits per second. A counter reset or wrap can cause a gap. Check the counter-bits tag.
+      - uuid: e35287887c4446f5b8524b68d9a2484f
+        name: Bandwidth {#LABEL} • Sent
+        type: DEPENDENT
+        key: fmgvm.traffic.tx[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fmgvm.traffic.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - '{#TXOID}.{#SNMPINDEX}'
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: traffic
+        - tag: interface
+          value: '{#LABEL}'
+        - tag: counter-bits
+          value: '{#WIDTH}'
+        units: bps
+        description: Octet counter converted to bits per second. A counter reset or wrap can cause a gap. Check the counter-bits tag.
+      - uuid: 4a5e218d940944879a71ed0e7bee6b71
+        name: Bandwidth {#LABEL} • Speed
+        type: DEPENDENT
+        key: fmgvm.traffic.speed[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: fmgvm.traffic.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - '{#SPEEDOID}.{#SNMPINDEX}'
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '{#SCALE}'
+        tags:
+        - tag: component
+          value: traffic
+        - tag: interface
+          value: '{#LABEL}'
+        units: bps
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#LABEL}'
+          value: '{$FMGVM.IF.MATCHES}'
+      graph_prototypes:
+      - uuid: d04db3151d1e4f938033fd7f11329160
+        name: FortiManager VM bandwidth {#LABEL} (ifIndex {#SNMPINDEX})
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiManager VM by SNMP
+            key: fmgvm.traffic.rx[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: 00896B
+          item:
+            host: FortiManager VM by SNMP
+            key: fmgvm.traffic.tx[{#SNMPINDEX}]
+      trigger_prototypes:
+      - uuid: ee79cf3f1c0b44289652d4278f17aa48
+        name: High bandwidth on {#LABEL}
+        expression: last(/FortiManager VM by SNMP/fmgvm.traffic.speed[{#SNMPINDEX}])>0 and nodata(/FortiManager VM by SNMP/fmgvm.traffic.speed[{#SNMPINDEX}],3m)=0
+          and ((count(/FortiManager VM by SNMP/fmgvm.traffic.rx[{#SNMPINDEX}],#3)=3 and min(/FortiManager VM by SNMP/fmgvm.traffic.rx[{#SNMPINDEX}],#3)>last(/FortiManager
+          VM by SNMP/fmgvm.traffic.speed[{#SNMPINDEX}])*{$FMGVM.UTIL.WARN}/100 and nodata(/FortiManager VM by SNMP/fmgvm.traffic.rx[{#SNMPINDEX}],5m)=0)
+          or (count(/FortiManager VM by SNMP/fmgvm.traffic.tx[{#SNMPINDEX}],#3)=3 and min(/FortiManager VM by SNMP/fmgvm.traffic.tx[{#SNMPINDEX}],#3)>last(/FortiManager
+          VM by SNMP/fmgvm.traffic.speed[{#SNMPINDEX}])*{$FMGVM.UTIL.WARN}/100 and nodata(/FortiManager VM by SNMP/fmgvm.traffic.tx[{#SNMPINDEX}],5m)=0))
+        priority: WARNING
+        dependencies:
+        - name: FortiManager VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiManager VM by SNMP/fmgvm.uptime,5m)=1
+    - uuid: 783eaa0ca93841288a4fe9b16fdce657
+      name: Packet quality discovery
+      type: DEPENDENT
+      key: fmgvm.quality.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: fmgvm.quality.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFINERRORS}'
+        - 1.3.6.1.2.1.2.2.1.14
+        - '0'
+        - '{#IFOUTERRORS}'
+        - 1.3.6.1.2.1.2.2.1.20
+        - '0'
+        - '{#IFINDISCARDS}'
+        - 1.3.6.1.2.1.2.2.1.13
+        - '0'
+        - '{#IFOUTDISCARDS}'
+        - 1.3.6.1.2.1.2.2.1.19
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              if (!(valid(r['{#IFINERRORS}']) && valid(r['{#IFOUTERRORS}']) && valid(r['{#IFINDISCARDS}']) && valid(r['{#IFOUTDISCARDS}']))) continue;
+              rows.push(row);
+          }
+          return JSON.stringify(rows);
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: 1f2fc4d9c4424e0aab379f92cba62d86
+        name: Packet quality {#LABEL} • Ingress errors
+        type: DEPENDENT
+        key: fmgvm.quality.rx.errors[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fmgvm.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.14.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      - uuid: d64d6e3ec31b48dbba9c551abd02741c
+        name: Packet quality {#LABEL} • Egress errors
+        type: DEPENDENT
+        key: fmgvm.quality.tx.errors[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fmgvm.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.20.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      - uuid: ea48055e28c943d681476d4ad468a931
+        name: Packet quality {#LABEL} • Ingress discards
+        type: DEPENDENT
+        key: fmgvm.quality.rx.discards[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fmgvm.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.13.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      - uuid: 2203be0604ce4ed684ec473e175724a7
+        name: Packet quality {#LABEL} • Egress discards
+        type: DEPENDENT
+        key: fmgvm.quality.tx.discards[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: fmgvm.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.19.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#LABEL}'
+          value: '{$FMGVM.IF.MATCHES}'
+      graph_prototypes:
+      - uuid: b4d0fcf156ab42ccb66121d66ea5a480
+        name: FortiManager VM errors and discards {#LABEL} (ifIndex {#SNMPINDEX})
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiManager VM by SNMP
+            key: fmgvm.quality.rx.errors[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: 00896B
+          item:
+            host: FortiManager VM by SNMP
+            key: fmgvm.quality.tx.errors[{#SNMPINDEX}]
+        - sortorder: '2'
+          color: CE6836
+          item:
+            host: FortiManager VM by SNMP
+            key: fmgvm.quality.rx.discards[{#SNMPINDEX}]
+        - sortorder: '3'
+          color: 9551A6
+          item:
+            host: FortiManager VM by SNMP
+            key: fmgvm.quality.tx.discards[{#SNMPINDEX}]
+      trigger_prototypes:
+      - uuid: a1d645ae2a4b4599bbba0e64979cf791
+        name: Sustained errors on {#LABEL}
+        expression: (count(/FortiManager VM by SNMP/fmgvm.quality.rx.errors[{#SNMPINDEX}],#3)=3 and min(/FortiManager VM by SNMP/fmgvm.quality.rx.errors[{#SNMPINDEX}],#3)>{$FMGVM.ERRORS.WARN}
+          and nodata(/FortiManager VM by SNMP/fmgvm.quality.rx.errors[{#SNMPINDEX}],5m)=0) or (count(/FortiManager VM by SNMP/fmgvm.quality.tx.errors[{#SNMPINDEX}],#3)=3
+          and min(/FortiManager VM by SNMP/fmgvm.quality.tx.errors[{#SNMPINDEX}],#3)>{$FMGVM.ERRORS.WARN} and nodata(/FortiManager VM by SNMP/fmgvm.quality.tx.errors[{#SNMPINDEX}],5m)=0)
+        priority: WARNING
+        dependencies:
+        - name: FortiManager VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiManager VM by SNMP/fmgvm.uptime,5m)=1
+      - uuid: c9898d5e457349be908ca29b4f902dc7
+        name: Sustained discards on {#LABEL}
+        expression: (count(/FortiManager VM by SNMP/fmgvm.quality.rx.discards[{#SNMPINDEX}],#3)=3 and min(/FortiManager VM by SNMP/fmgvm.quality.rx.discards[{#SNMPINDEX}],#3)>{$FMGVM.DISCARDS.WARN}
+          and nodata(/FortiManager VM by SNMP/fmgvm.quality.rx.discards[{#SNMPINDEX}],5m)=0) or (count(/FortiManager VM by SNMP/fmgvm.quality.tx.discards[{#SNMPINDEX}],#3)=3
+          and min(/FortiManager VM by SNMP/fmgvm.quality.tx.discards[{#SNMPINDEX}],#3)>{$FMGVM.DISCARDS.WARN} and nodata(/FortiManager VM by SNMP/fmgvm.quality.tx.discards[{#SNMPINDEX}],5m)=0)
+        priority: WARNING
+        dependencies:
+        - name: FortiManager VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiManager VM by SNMP/fmgvm.uptime,5m)=1
+    - uuid: 9e1ccf7fc538447588b42be81cd4df82
+      name: ADOM discovery
+      type: DEPENDENT
+      key: fmgvm.adom.discovery
+      master_item:
+        key: fmgvm.adom.walk
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.103.5.2.1.2
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.103.5.2.1.5
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.4.1.12356.103.5.2.1.6
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[0-9]+$/.test(id)) continue;
+              for (var n = 1; n <= 2; n++) {
+                  if (/^[0-9]+$/.test(String(r['{#C' + n + '}']))) {
+                      var label = String(r['{#C0}'] || '').trim() || 'index ' + id;
+                      rows.push({'{#SNMPINDEX}': id, '{#LABEL}': label});
+                      break;
+                  }
+              }
+          }
+          return JSON.stringify(rows);
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: 2d694f7d33bf4ce5aa23d93394a68397
+        name: ADOM {#LABEL} • FortiGates
+        key: fmgvm.adom.devices[{#SNMPINDEX}]
+        type: DEPENDENT
+        value_type: UNSIGNED
+        history: 14d
+        tags:
+        - tag: component
+          value: adom
+        - tag: adom
+          value: '{#LABEL}'
+        master_item:
+          key: fmgvm.adom.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.103.5.2.1.5.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MATCHES_REGEX
+          parameters:
+          - ^[0-9]+$
+          error_handler: DISCARD_VALUE
+      - uuid: c50862b0a9f3480da0c43094b0dd5f06
+        name: ADOM {#LABEL} • Policy packages
+        key: fmgvm.adom.packages[{#SNMPINDEX}]
+        type: DEPENDENT
+        value_type: UNSIGNED
+        history: 14d
+        tags:
+        - tag: component
+          value: adom
+        - tag: adom
+          value: '{#LABEL}'
+        master_item:
+          key: fmgvm.adom.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.103.5.2.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MATCHES_REGEX
+          parameters:
+          - ^[0-9]+$
+          error_handler: DISCARD_VALUE
+    - uuid: 7070ffe049b542548e5f662f1735ea8b
+      name: Managed device discovery
+      type: DEPENDENT
+      key: fmgvm.device.discovery
+      master_item:
+        key: fmgvm.device.walk
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#C0}'
+        - 1.3.6.1.4.1.12356.103.6.2.1.2
+        - '0'
+        - '{#C1}'
+        - 1.3.6.1.4.1.12356.103.6.2.1.12
+        - '0'
+        - '{#C2}'
+        - 1.3.6.1.4.1.12356.103.6.2.1.13
+        - '0'
+        - '{#C3}'
+        - 1.3.6.1.4.1.12356.103.6.2.1.14
+        - '0'
+        - '{#C4}'
+        - 1.3.6.1.4.1.12356.103.6.2.1.15
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[0-9]+$/.test(id)) continue;
+              for (var n = 1; n <= 4; n++) {
+                  if (/^[0-9]+$/.test(String(r['{#C' + n + '}']))) {
+                      var label = String(r['{#C0}'] || '').trim() || 'index ' + id;
+                      rows.push({'{#SNMPINDEX}': id, '{#LABEL}': label});
+                      break;
+                  }
+              }
+          }
+          return JSON.stringify(rows);
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: fc3fd7f567be4a82affa69dea180a4ef
+        name: Managed device {#LABEL} • Connection state
+        key: fmgvm.device.connection[{#SNMPINDEX}]
+        type: DEPENDENT
+        value_type: UNSIGNED
+        history: 14d
+        tags:
+        - tag: component
+          value: device
+        - tag: device
+          value: '{#LABEL}'
+        master_item:
+          key: fmgvm.device.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.103.6.2.1.12.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MATCHES_REGEX
+          parameters:
+          - ^[0-9]+$
+          error_handler: DISCARD_VALUE
+        valuemap:
+          name: Connection state
+      - uuid: 09f8e09b755f40ac869837359bfb8aa0
+        name: Managed device {#LABEL} • Database state
+        key: fmgvm.device.db[{#SNMPINDEX}]
+        type: DEPENDENT
+        value_type: UNSIGNED
+        history: 14d
+        tags:
+        - tag: component
+          value: device
+        - tag: device
+          value: '{#LABEL}'
+        master_item:
+          key: fmgvm.device.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.103.6.2.1.13.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MATCHES_REGEX
+          parameters:
+          - ^[0-9]+$
+          error_handler: DISCARD_VALUE
+        valuemap:
+          name: Database state
+      - uuid: 6268cb8fe35c43ca893689a0fa447d20
+        name: Managed device {#LABEL} • Configuration state
+        key: fmgvm.device.sync[{#SNMPINDEX}]
+        type: DEPENDENT
+        value_type: UNSIGNED
+        history: 14d
+        tags:
+        - tag: component
+          value: device
+        - tag: device
+          value: '{#LABEL}'
+        master_item:
+          key: fmgvm.device.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.103.6.2.1.14.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MATCHES_REGEX
+          parameters:
+          - ^[0-9]+$
+          error_handler: DISCARD_VALUE
+        valuemap:
+          name: Configuration state
+      - uuid: bfea2538b1074f148ea66410621d8a8d
+        name: Managed device {#LABEL} • Device status
+        key: fmgvm.device.status[{#SNMPINDEX}]
+        type: DEPENDENT
+        value_type: UNSIGNED
+        history: 14d
+        tags:
+        - tag: component
+          value: device
+        - tag: device
+          value: '{#LABEL}'
+        master_item:
+          key: fmgvm.device.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.12356.103.6.2.1.15.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MATCHES_REGEX
+          parameters:
+          - ^[0-9]+$
+          error_handler: DISCARD_VALUE
+        valuemap:
+          name: Device status
+      trigger_prototypes:
+      - uuid: 254fb0287edc4eac91fc20f69d4065ec
+        name: Managed device {#LABEL} is disconnected
+        expression: '{$FMGVM.DEVICE.CONNECTION.ALERT}=1 and count(/FortiManager VM by SNMP/fmgvm.device.connection[{#SNMPINDEX}],#3,"eq",2)=3 and nodata(/FortiManager
+          VM by SNMP/fmgvm.device.connection[{#SNMPINDEX}],12m)=0'
+        priority: WARNING
+        dependencies:
+        - name: FortiManager VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiManager VM by SNMP/fmgvm.uptime,5m)=1
+      - uuid: 11b96c26a86e44f3a18188a7f09f89b2
+        name: Managed device {#LABEL} is out of sync
+        expression: '{$FMGVM.DEVICE.SYNC.ALERT}=1 and count(/FortiManager VM by SNMP/fmgvm.device.sync[{#SNMPINDEX}],#3,"eq",2)=3 and nodata(/FortiManager
+          VM by SNMP/fmgvm.device.sync[{#SNMPINDEX}],12m)=0'
+        priority: WARNING
+        dependencies:
+        - name: FortiManager VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiManager VM by SNMP/fmgvm.uptime,5m)=1
+    dashboards:
+    - uuid: 31ab556fb46a47218793a8625e533f75
+      name: FortiManager VM overview
+      pages:
+      - name: System
+        widgets:
+        - type: item
+          name: Uptime
+          x: '0'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiManager VM by SNMP
+              key: fmgvm.uptime
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '0'
+        - type: item
+          name: CPU
+          x: '18'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiManager VM by SNMP
+              key: fmgvm.cpu
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '0'
+        - type: item
+          name: Memory
+          x: '36'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiManager VM by SNMP
+              key: fmgvm.memory.percent
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '0'
+        - type: item
+          name: Disk
+          x: '54'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiManager VM by SNMP
+              key: fmgvm.disk.percent
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '0'
+        - type: item
+          name: Firmware
+          x: '0'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiManager VM by SNMP
+              key: fmgvm.version
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '3'
+        - type: item
+          name: Interfaces
+          x: '18'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiManager VM by SNMP
+              key: fmgvm.state.rows
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '3'
+        - type: item
+          name: ADOM rows
+          x: '36'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiManager VM by SNMP
+              key: fmgvm.adom.rows
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '3'
+        - type: item
+          name: Device rows
+          x: '54'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiManager VM by SNMP
+              key: fmgvm.device.rows
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '3'
+        - type: graph
+          x: '0'
+          y: '6'
+          width: '36'
+          height: '6'
+          fields:
+          - type: GRAPH
+            name: graphid.0
+            value:
+              host: FortiManager VM by SNMP
+              name: FortiManager VM resource utilization
+          - type: STRING
+            name: reference
+            value: FMGG1
+        - type: graph
+          x: '36'
+          y: '6'
+          width: '36'
+          height: '6'
+          fields:
+          - type: GRAPH
+            name: graphid.0
+            value:
+              host: FortiManager VM by SNMP
+              name: FortiManager VM storage in MB
+          - type: STRING
+            name: reference
+            value: FMGG2
+      - name: Management
+        widgets:
+        - type: item
+          name: Reported devices
+          x: '0'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiManager VM by SNMP
+              key: fmgvm.device.count
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '0'
+        - type: item
+          name: Managed rows
+          x: '18'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiManager VM by SNMP
+              key: fmgvm.device.rows
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '0'
+        - type: item
+          name: VDOMs
+          x: '36'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiManager VM by SNMP
+              key: fmgvm.vdom.count
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '0'
+        - type: item
+          name: HA mode
+          x: '54'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiManager VM by SNMP
+              key: fmgvm.ha.mode
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '0'
+        - type: item
+          name: Reported ADOMs
+          x: '0'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiManager VM by SNMP
+              key: fmgvm.adom.count
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '3'
+        - type: item
+          name: ADOM rows
+          x: '18'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiManager VM by SNMP
+              key: fmgvm.adom.rows
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '3'
+        - type: item
+          name: Traffic rows
+          x: '36'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiManager VM by SNMP
+              key: fmgvm.traffic.rows
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '3'
+        - type: item
+          name: Quality rows
+          x: '54'
+          width: '18'
+          height: '3'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiManager VM by SNMP
+              key: fmgvm.quality.rows
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          y: '3'
+        - type: graph
+          x: '0'
+          y: '6'
+          width: '36'
+          height: '6'
+          fields:
+          - type: GRAPH
+            name: graphid.0
+            value:
+              host: FortiManager VM by SNMP
+              name: FortiManager VM managed devices and VDOMs
+          - type: STRING
+            name: reference
+            value: FMGG3
+        - type: graph
+          x: '36'
+          y: '6'
+          width: '36'
+          height: '6'
+          fields:
+          - type: GRAPH
+            name: graphid.0
+            value:
+              host: FortiManager VM by SNMP
+              name: FortiManager VM ADOM coverage
+          - type: STRING
+            name: reference
+            value: FMGG4
+      - name: Bandwidth
+        widgets:
+        - type: graphprototype
+          x: '0'
+          y: '0'
+          width: '72'
+          height: '15'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiManager VM by SNMP
+              name: FortiManager VM bandwidth {#LABEL} (ifIndex {#SNMPINDEX})
+          - type: STRING
+            name: reference
+            value: FMGA2
+          - type: INTEGER
+            name: columns
+            value: '2'
+          - type: INTEGER
+            name: rows
+            value: '3'
+      - name: Errors and discards
+        widgets:
+        - type: graphprototype
+          x: '0'
+          y: '0'
+          width: '72'
+          height: '15'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiManager VM by SNMP
+              name: FortiManager VM errors and discards {#LABEL} (ifIndex {#SNMPINDEX})
+          - type: STRING
+            name: reference
+            value: FMGA3
+          - type: INTEGER
+            name: columns
+            value: '2'
+          - type: INTEGER
+            name: rows
+            value: '3'
+  graphs:
+  - uuid: 36aab24a9faa4ed99004eb2badef26d8
+    name: FortiManager VM resource utilization
+    graph_items:
+    - sortorder: '0'
+      color: 1C73CD
+      item:
+        host: FortiManager VM by SNMP
+        key: fmgvm.cpu
+    - sortorder: '1'
+      color: E38C21
+      item:
+        host: FortiManager VM by SNMP
+        key: fmgvm.memory.percent
+    - sortorder: '2'
+      color: 138B67
+      item:
+        host: FortiManager VM by SNMP
+        key: fmgvm.disk.percent
+  - uuid: 3d9a9bf4e2bc47c8a3be7cc21865c2a6
+    name: FortiManager VM storage in MB
+    graph_items:
+    - sortorder: '0'
+      color: 1C73CD
+      item:
+        host: FortiManager VM by SNMP
+        key: fmgvm.disk.used
+    - sortorder: '1'
+      color: E38C21
+      item:
+        host: FortiManager VM by SNMP
+        key: fmgvm.disk.capacity
+  - uuid: 168990681b414c789fc12c2cd9d442fa
+    name: FortiManager VM managed devices and VDOMs
+    graph_items:
+    - sortorder: '0'
+      color: 1C73CD
+      item:
+        host: FortiManager VM by SNMP
+        key: fmgvm.device.count
+    - sortorder: '1'
+      color: E38C21
+      item:
+        host: FortiManager VM by SNMP
+        key: fmgvm.vdom.count
+  - uuid: f82ec3e1f21a449eaf5bd6bab286e4c7
+    name: FortiManager VM ADOM coverage
+    graph_items:
+    - sortorder: '0'
+      color: 1C73CD
+      item:
+        host: FortiManager VM by SNMP
+        key: fmgvm.adom.count
+    - sortorder: '1'
+      color: E38C21
+      item:
+        host: FortiManager VM by SNMP
+        key: fmgvm.adom.rows
