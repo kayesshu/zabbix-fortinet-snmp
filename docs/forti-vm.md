@@ -1,6 +1,6 @@
 # FortiAnalyzer and FortiManager VM monitoring
 
-FortiAnalyzer 1.0.0 is stable. FortiManager 0.1.0 is a separate pilot on [main](https://github.com/kayesshu/zabbix-fortinet-snmp/tree/main). Each template includes triggers, discovery rules, graphs, a dashboard and inventory links for Zabbix 7.4.
+FortiAnalyzer 1.0.0 is stable. [FortiManager 0.1.1](fortimanager.md) is a separate pilot on [main](https://github.com/kayesshu/zabbix-fortinet-snmp/tree/main). Each template includes triggers, discovery rules, graphs, a dashboard and inventory links for Zabbix 7.4.
 
 | Product | VM sysObjectID | Template | Direct SNMP items | Discovery rules | Dashboard pages |
 |---|---|---|---:|---:|---:|

@@ -92,6 +92,35 @@ class VMTests(unittest.TestCase):
                     self.assertIn("nodata(", item["params"])
                     self.assertEqual(item["preprocessing"][0]["type"], "CHECK_NOT_SUPPORTED")
 
+    def test_vm_dashboard_layout(self):
+        for product in PRODUCTS.values():
+            path = ROOT / "templates" / (product.lower() + ".yaml")
+            template, = yaml.safe_load(path.read_text())["zabbix_export"]["templates"]
+            dashboard, = template["dashboards"]
+            pages = dashboard["pages"]
+            middle = ["Logging", "ADOMs and log sources"] if product == "FortiAnalyzer" else ["Management"]
+            self.assertEqual([p["name"] for p in pages],
+                             ["System", *middle, "Bandwidth", "Errors and discards"])
+            keys = {item["key"] for item in template["items"]}
+            for page in pages:
+                occupied = set()
+                for widget in page["widgets"]:
+                    x, y, w, h = (int(widget.get(k, 0)) for k in ("x", "y", "width", "height"))
+                    cells = {(i, j) for i in range(x, x+w) for j in range(y, y+h)}
+                    self.assertTrue(cells and occupied.isdisjoint(cells), page["name"])
+                    self.assertLessEqual(x + w, 72)
+                    occupied.update(cells)
+                    if widget["type"] != "item":
+                        continue
+                    fields = {f["name"]: f["value"] for f in widget["fields"]}
+                    key = fields["itemid.0"]["key"]
+                    self.assertIn(key, keys)
+                    if key.endswith((".version", ".uptime")):
+                        self.assertGreaterEqual(w, 27)
+                        self.assertLessEqual(int(fields["value_size"]), 32)
+                    if key.endswith((".rows", ".count")):
+                        self.assertEqual(fields["decimal_places"], "0")
+
     def test_mismatch_stops_after_identity(self):
         a = SimpleNamespace(product="fmg", audit=None, version="2c", repetitions=5)
         with patch.object(vm, "read", side_effect=[("ok", {vm.U: "42"}),

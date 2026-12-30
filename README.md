@@ -23,9 +23,9 @@ The [field check](docs/forti-vm.md#fortianalyzer-100) on 7.4.10 build 2778 confi
 
 ## FortiManager VM pilot
 
-[FortiManager VM 0.1.0](templates/fortimanager.yaml) is available separately on `main`. Simulated polling passed on Zabbix 7.4.14. Field verification is pending.
+[FortiManager VM 0.1.1](templates/fortimanager.yaml) is available separately on `main`. A simulated profile with 12 interfaces, 20 ADOMs and one managed device produced 152 discovered items on Zabbix 7.4.14. All four dashboard pages rendered in the lab. Field verification is pending.
 
-Start with the [VM guide](docs/forti-vm.md), [standalone probe](tools/probe_forti_vm.py) and [read-only verification SQL](tools/verify-forti-vm.sql).
+Start with the [FortiManager pilot guide](docs/fortimanager.md), [standalone probe](tools/probe_forti_vm.py) and [read-only verification SQL](tools/verify-forti-vm.sql).
 
 ## FortiExtender by SNMP
 

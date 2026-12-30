@@ -795,7 +795,7 @@ zabbix_export:
       value: Fortinet
     vendor:
       name: Community
-      version: 7.4-0.1.0
+      version: 7.4-0.1.1
     macros:
     - macro: '{$FMGVM.IF.MATCHES}'
       value: ^.+$
@@ -1672,8 +1672,8 @@ zabbix_export:
         - type: item
           name: Uptime
           x: '0'
-          width: '18'
-          height: '3'
+          width: '27'
+          height: '2'
           fields:
           - type: ITEM
             name: itemid.0
@@ -1683,12 +1683,15 @@ zabbix_export:
           - type: INTEGER
             name: show.0
             value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '32'
           y: '0'
         - type: item
           name: CPU
-          x: '18'
-          width: '18'
-          height: '3'
+          x: '27'
+          width: '15'
+          height: '2'
           fields:
           - type: ITEM
             name: itemid.0
@@ -1698,12 +1701,15 @@ zabbix_export:
           - type: INTEGER
             name: show.0
             value: '2'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
           y: '0'
         - type: item
           name: Memory
-          x: '36'
-          width: '18'
-          height: '3'
+          x: '42'
+          width: '15'
+          height: '2'
           fields:
           - type: ITEM
             name: itemid.0
@@ -1716,9 +1722,9 @@ zabbix_export:
           y: '0'
         - type: item
           name: Disk
-          x: '54'
-          width: '18'
-          height: '3'
+          x: '57'
+          width: '15'
+          height: '2'
           fields:
           - type: ITEM
             name: itemid.0
@@ -1732,8 +1738,8 @@ zabbix_export:
         - type: item
           name: Firmware
           x: '0'
-          width: '18'
-          height: '3'
+          width: '27'
+          height: '2'
           fields:
           - type: ITEM
             name: itemid.0
@@ -1743,12 +1749,15 @@ zabbix_export:
           - type: INTEGER
             name: show.0
             value: '2'
-          y: '3'
+          - type: INTEGER
+            name: value_size
+            value: '23'
+          y: '2'
         - type: item
           name: Interfaces
-          x: '18'
-          width: '18'
-          height: '3'
+          x: '27'
+          width: '15'
+          height: '2'
           fields:
           - type: ITEM
             name: itemid.0
@@ -1758,12 +1767,15 @@ zabbix_export:
           - type: INTEGER
             name: show.0
             value: '2'
-          y: '3'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          y: '2'
         - type: item
           name: ADOM rows
-          x: '36'
-          width: '18'
-          height: '3'
+          x: '42'
+          width: '15'
+          height: '2'
           fields:
           - type: ITEM
             name: itemid.0
@@ -1773,12 +1785,15 @@ zabbix_export:
           - type: INTEGER
             name: show.0
             value: '2'
-          y: '3'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          y: '2'
         - type: item
           name: Device rows
-          x: '54'
-          width: '18'
-          height: '3'
+          x: '57'
+          width: '15'
+          height: '2'
           fields:
           - type: ITEM
             name: itemid.0
@@ -1788,10 +1803,13 @@ zabbix_export:
           - type: INTEGER
             name: show.0
             value: '2'
-          y: '3'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          y: '2'
         - type: graph
           x: '0'
-          y: '6'
+          y: '4'
           width: '36'
           height: '6'
           fields:
@@ -1805,7 +1823,7 @@ zabbix_export:
             value: FMGG1
         - type: graph
           x: '36'
-          y: '6'
+          y: '4'
           width: '36'
           height: '6'
           fields:
@@ -1823,7 +1841,7 @@ zabbix_export:
           name: Reported devices
           x: '0'
           width: '18'
-          height: '3'
+          height: '2'
           fields:
           - type: ITEM
             name: itemid.0
@@ -1833,12 +1851,24 @@ zabbix_export:
           - type: INTEGER
             name: show.0
             value: '2'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: value_size
+            value: '33'
+          - type: INTEGER
+            name: decimal_size
+            value: '26'
+          - type: INTEGER
+            name: units_size
+            value: '24'
           y: '0'
         - type: item
           name: Managed rows
           x: '18'
           width: '18'
-          height: '3'
+          height: '2'
           fields:
           - type: ITEM
             name: itemid.0
@@ -1848,12 +1878,24 @@ zabbix_export:
           - type: INTEGER
             name: show.0
             value: '2'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: value_size
+            value: '33'
+          - type: INTEGER
+            name: decimal_size
+            value: '26'
+          - type: INTEGER
+            name: units_size
+            value: '24'
           y: '0'
         - type: item
           name: VDOMs
           x: '36'
           width: '18'
-          height: '3'
+          height: '2'
           fields:
           - type: ITEM
             name: itemid.0
@@ -1863,12 +1905,24 @@ zabbix_export:
           - type: INTEGER
             name: show.0
             value: '2'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: value_size
+            value: '33'
+          - type: INTEGER
+            name: decimal_size
+            value: '26'
+          - type: INTEGER
+            name: units_size
+            value: '24'
           y: '0'
         - type: item
           name: HA mode
           x: '54'
           width: '18'
-          height: '3'
+          height: '2'
           fields:
           - type: ITEM
             name: itemid.0
@@ -1878,12 +1932,24 @@ zabbix_export:
           - type: INTEGER
             name: show.0
             value: '2'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: value_size
+            value: '33'
+          - type: INTEGER
+            name: decimal_size
+            value: '26'
+          - type: INTEGER
+            name: units_size
+            value: '24'
           y: '0'
         - type: item
           name: Reported ADOMs
           x: '0'
           width: '18'
-          height: '3'
+          height: '2'
           fields:
           - type: ITEM
             name: itemid.0
@@ -1893,12 +1959,24 @@ zabbix_export:
           - type: INTEGER
             name: show.0
             value: '2'
-          y: '3'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: value_size
+            value: '33'
+          - type: INTEGER
+            name: decimal_size
+            value: '26'
+          - type: INTEGER
+            name: units_size
+            value: '24'
+          y: '2'
         - type: item
           name: ADOM rows
           x: '18'
           width: '18'
-          height: '3'
+          height: '2'
           fields:
           - type: ITEM
             name: itemid.0
@@ -1908,12 +1986,24 @@ zabbix_export:
           - type: INTEGER
             name: show.0
             value: '2'
-          y: '3'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: value_size
+            value: '33'
+          - type: INTEGER
+            name: decimal_size
+            value: '26'
+          - type: INTEGER
+            name: units_size
+            value: '24'
+          y: '2'
         - type: item
           name: Traffic rows
           x: '36'
           width: '18'
-          height: '3'
+          height: '2'
           fields:
           - type: ITEM
             name: itemid.0
@@ -1923,12 +2013,24 @@ zabbix_export:
           - type: INTEGER
             name: show.0
             value: '2'
-          y: '3'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: value_size
+            value: '33'
+          - type: INTEGER
+            name: decimal_size
+            value: '26'
+          - type: INTEGER
+            name: units_size
+            value: '24'
+          y: '2'
         - type: item
           name: Quality rows
           x: '54'
           width: '18'
-          height: '3'
+          height: '2'
           fields:
           - type: ITEM
             name: itemid.0
@@ -1938,10 +2040,22 @@ zabbix_export:
           - type: INTEGER
             name: show.0
             value: '2'
-          y: '3'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: value_size
+            value: '33'
+          - type: INTEGER
+            name: decimal_size
+            value: '26'
+          - type: INTEGER
+            name: units_size
+            value: '24'
+          y: '2'
         - type: graph
           x: '0'
-          y: '6'
+          y: '4'
           width: '36'
           height: '6'
           fields:
@@ -1955,7 +2069,7 @@ zabbix_export:
             value: FMGG3
         - type: graph
           x: '36'
-          y: '6'
+          y: '4'
           width: '36'
           height: '6'
           fields:
