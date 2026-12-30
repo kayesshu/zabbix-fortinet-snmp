@@ -1,13 +1,38 @@
-# FortiAnalyzer and FortiManager VM pilots
+# FortiAnalyzer and FortiManager VM monitoring
 
-These independent 0.1.0 templates target Zabbix 7.4.14. Each YAML includes its triggers, discovery rules, graphs, dashboard and inventory links. Both passed simulated polling. Field acceptance is pending. The three stable product releases remain unchanged.
+FortiAnalyzer 1.0.0 is stable. FortiManager 0.1.0 is a separate pilot on [main](https://github.com/kayesshu/zabbix-fortinet-snmp/tree/main). Each template includes triggers, discovery rules, graphs, a dashboard and inventory links for Zabbix 7.4.
 
 | Product | VM sysObjectID | Template | Direct SNMP items | Discovery rules | Dashboard pages |
 |---|---|---|---:|---:|---:|
 | FortiAnalyzer | 1.3.6.1.4.1.12356.103.3.64 | [fortianalyzer.yaml](../templates/fortianalyzer.yaml) | 19 | 6 | 5 |
-| FortiManager | 1.3.6.1.4.1.12356.103.1.64 | [fortimanager.yaml](../templates/fortimanager.yaml) | 16 | 5 | 4 |
+| FortiManager | 1.3.6.1.4.1.12356.103.1.64 | [fortimanager.yaml](https://github.com/kayesshu/zabbix-fortinet-snmp/blob/main/templates/fortimanager.yaml) | 16 | 5 | 4 |
 
 An SNMP item can require several packets. These counts describe the Zabbix configuration. Actual traffic depends on the number of rows, response size, retries and polling intervals.
+
+## FortiAnalyzer 1.0.0
+
+The operator verified direct SNMPv2c polling of a FortiAnalyzer VM running 7.4.10 build 2778 on Zabbix 7.4.14. All 210 discovered items had recent samples, all seven inventory fields populated and the migrated host had zero unsupported checks. The five dashboard pages are System, Logging, ADOMs and log sources, Bandwidth, and Errors and discards.
+
+| Discovery | Observed rows | Items per row | Total |
+|---|---:|---:|---:|
+| Interface state | 12 | 2 | 24 |
+| Traffic and speed | 12 | 3 | 36 |
+| Errors and discards | 12 | 4 | 48 |
+| ADOMs | 18 | 5 | 90 |
+| Log sources | 4 | 3 | 12 |
+| Forwarding targets | 0 | 1 | 0 |
+
+An empty forwarding widget is expected without forwarding targets. Active forwarding was tested with synthetic data. Counts vary with configuration and SNMP access.
+
+### Upgrade from a FortiAnalyzer pilot
+
+Export the existing template. Keep the host linked and **Delete missing** off. Enable **Update existing** for Templates. When coming from 0.1.0, also enable it for Template dashboards to get wider uptime and firmware tiles and updated number formatting. Version 0.1.1 already includes those changes. From 0.1.1 you can skip dashboard updates to preserve page IDs and local edits. The lab upgrade retained all 210 discovered item IDs. Updating dashboards recreated page IDs.
+
+## Inventory ownership
+
+Import the template before linking it. Edit the example technical host names in [check-forti-vm-inventory.sql](../tools/check-forti-vm-inventory.sql), then run `mysql --table zabbix < tools/check-forti-vm-inventory.sql`. The report checks all seven fields, including mappings held by disabled items.
+
+For a conflict, test on a separate host first. When ready to migrate, export the original configuration. For host-owned items, clear the inventory mapping in the item settings. For inherited mappings, review the owning template and its other hosts before making any change. **Unlink** retains items and their inventory mappings. **Unlink and clear** removes inherited objects and can cost you their history. Avoid changing a shared template to fix a single host. Recheck all mappings before linking and review legacy triggers, discovery rules and items separately.
 
 ## Check the VMs first
 
@@ -43,7 +68,7 @@ The report includes the recognized model OID, parsed firmware and build if reada
 mysql --table zabbix < tools/verify-forti-vm.sql
 ```
 
-Expect one template and one active host per product if both pilots are linked once. Look for zero unsupported items and zero missing runtime states after collection starts. A zero row count means the walk yielded no usable entries. NULL means no row count arrived within 15 minutes. Check sample counts for core values, per-metric coverage, and all seven inventory flags where available. SQL output includes Zabbix host names. Redact those before sharing.
+Expect one template and one active host per product if both templates are linked once. Look for zero unsupported items and zero missing runtime states after collection starts. A zero row count means the walk yielded no usable entries. NULL means no row count arrived within 15 minutes. Check sample counts for core values, per-metric coverage, and all seven inventory flags where available. SQL output includes Zabbix host names. Redact those before sharing.
 
 ## What to compare with the appliance
 
@@ -67,6 +92,6 @@ python3 tools/probe_forti_vm.py --mib-only --mibs FORTINET-CORE-MIB.mib FORTINET
 
 The offline check covers 36 selected objects. Add the same `--mibs` argument to a live probe to skip mismatched objects. The check cannot establish support on a particular SNMP view or change the YAML.
 
-In the Zabbix 7.4.14 lab, both templates imported twice alongside the three stable products. With accelerated polling, synthetic SNMPv2c profiles with five interfaces produced 62 discovered items on FortiAnalyzer and 57 on FortiManager. Profiles without optional vendor tables produced 45 each. All four had zero unsupported items. The full profiles populated seven inventory fields. The reduced profiles lacked a serial and populated six. Test values confirmed 25% memory, 60% disk, 123.45 logs/s and 32.1% ADOM space usage. A simulated sync fault raised and cleared the opt-in alert. The SQL report ran against a MariaDB 11.8 fixture populated from lab results.
+In the Zabbix 7.4.14 lab, both templates imported twice alongside FortiSwitch, FortiGate and FortiExtender. With accelerated polling, synthetic SNMPv2c profiles with five interfaces produced 62 discovered items on FortiAnalyzer and 57 on FortiManager. Profiles without optional vendor tables produced 45 each. All four had zero unsupported items. The full profiles populated seven inventory fields. The reduced profiles lacked a serial and populated six. Test values confirmed 25% memory, 60% disk, 123.45 logs/s and 32.1% ADOM space usage. A simulated sync fault raised and cleared the opt-in alert. The SQL report ran against a MariaDB 11.8 fixture populated from lab results.
 
 Before replacing production templates, compare actual VM readings, confirm dashboards and inventory, review missing optional samples and check for recurring errors across normal operating periods. To stop the trial, disable the pilot hosts and leave existing hosts unchanged.
