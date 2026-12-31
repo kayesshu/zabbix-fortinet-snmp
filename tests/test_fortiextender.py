@@ -161,6 +161,53 @@ class ExtenderTests(unittest.TestCase):
         self.assertEqual(found[1]["{#TXOID}"], ext.STANDARD["ifHCOutOctets"])
         self.assertEqual(discover("traffic", states), [])
 
+    def test_utilization_policy(self):
+        # Exercise the actual trigger's boolean logic with synthetic history function results.
+        import re
+        import sqlite3
+        from contextlib import closing
+
+        rule, = [r for r in T["discovery_rules"] if r["key"] == "fex.traffic.discovery"]
+        trigger, = rule["trigger_prototypes"]
+        macros = {m["macro"]: m["value"] for m in T["macros"]}
+        pattern, = [k.split('"')[1] for k, v in macros.items()
+                    if k.startswith('{$FEX.UTIL.ALERT:regex:') and v == "0"]
+        self.assertEqual(macros["{$FEX.UTIL.ALERT}"], "1")
+        self.assertEqual(macros["{$FEX.UTIL.RX.BPS}"], "0")
+        self.assertEqual(macros["{$FEX.UTIL.TX.BPS}"], "0")
+
+        def fires(label, speed=1000, rx=1455, tx=1762, enabled=None,
+                  down=0, up=0, samples=3, stale=0):
+            if enabled is None:
+                enabled = 0 if re.search(pattern, label) else 1
+            sql = trigger["expression"].replace("{$FEX.UTIL.WARN}", macros["{$FEX.UTIL.WARN}"])
+            for suffix, value in (("ALERT", enabled), ("RX.BPS", down), ("TX.BPS", up)):
+                sql = sql.replace('{$FEX.UTIL.' + suffix + ':"{#LABEL}"}', str(value))
+            for metric, minimum in (("rx", rx), ("tx", tx), ("speed", speed)):
+                path = "/FortiExtender by SNMP/fex.traffic." + metric + "[{#SNMPINDEX}]"
+                window = "3m" if metric == "speed" else "5m"
+                sql = sql.replace(f"nodata({path},{window})", str(stale))
+                sql = sql.replace(f"last({path})", str(speed))
+                sql = sql.replace(f"min({path},#3)", str(minimum))
+                sql = sql.replace(f"count({path},#3)", str(samples))
+            with closing(sqlite3.connect(":memory:")) as db:
+                return db.execute("SELECT " + sql).fetchone()[0]
+
+        self.assertFalse(fires("lte1"))
+        self.assertFalse(fires("LTE12"))
+        self.assertTrue(fires("port1"))
+        self.assertFalse(fires("port1", enabled=0))
+        self.assertFalse(fires("port1", samples=2))
+        self.assertFalse(fires("port1", stale=1))
+        self.assertFalse(fires("port1", speed=0))
+        self.assertFalse(fires("port1", rx=900, tx=900))
+        self.assertTrue(fires("port1", rx=901, tx=0))
+        self.assertTrue(fires("port1", rx=0, tx=901))
+        self.assertFalse(fires("lte1", enabled=1, down=100000))
+        self.assertTrue(fires("lte1", enabled=1, down=1500))
+        self.assertTrue(fires("lte1", enabled=1, down=100000, up=1800))
+        self.assertFalse(fires("lte1", enabled=1, down=100000, up=50000))
+
     def test_traffic_pairs(self):
         data = {"ifHCInOctets": {"1": "Counter64: 0", "2": "Counter64: 4"},
                 "ifHCOutOctets": {"1": "Counter64: 1"},

@@ -8,12 +8,12 @@ One independent template per product. Import the YAML for each product you monit
 |---|---|---|---|
 | FortiSwitch | 1.1.0 | [fortiswitch.yaml](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/v1.1.0/fortiswitch.yaml) | [Deployment](docs/deploy.md) · [Inventory upgrade](docs/deploy.md#automatic-host-inventory) · [SQL](tools/verify-fortiswitch.sql) |
 | FortiGate standalone | 1.0.0 | [fortigate.yaml](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortigate-v1.0.0/fortigate.yaml) | [Deployment](docs/fortigate.md) · [Inventory upgrade](docs/fortigate.md#automatic-host-inventory) · [SQL](tools/verify-fortigate.sql) |
-| FortiExtender | 1.0.0 | [fortiextender.yaml](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortiextender-v1.0.0/fortiextender.yaml) | [Deployment](docs/fortiextender.md) · [Upgrade](docs/fortiextender.md#upgrade-from-030) · [SQL](tools/verify-fortiextender.sql) |
+| FortiExtender | 1.0.1 | [fortiextender.yaml](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortiextender-v1.0.1/fortiextender.yaml) | [Deployment](docs/fortiextender.md) · [Upgrade](docs/fortiextender.md#upgrade-from-100) · [SQL](tools/verify-fortiextender.sql) |
 | FortiAnalyzer VM | 1.0.0 | [fortianalyzer.yaml](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortianalyzer-v1.0.0/fortianalyzer.yaml) | [Deployment](docs/forti-vm.md) · [Inventory check](tools/check-forti-vm-inventory.sql) · [SQL](tools/verify-forti-vm.sql) |
 
-[Download all four stable templates with docs and tools](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortianalyzer-v1.0.0/zabbix-fortinet-snmp-fortianalyzer-1.0.0.zip) · [Checksums](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortianalyzer-v1.0.0/SHA256SUMS)
+[Download all four stable templates with docs and tools](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortiextender-v1.0.1/zabbix-fortinet-snmp-fortiextender-1.0.1.zip) · [Checksums](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortiextender-v1.0.1/SHA256SUMS)
 
-Release notes for [FortiAnalyzer 1.0.0](docs/releases/fortianalyzer-1.0.0.md), [FortiExtender 1.0.0](docs/releases/fortiextender-1.0.0.md), [FortiGate 1.0.0](docs/releases/fortigate-1.0.0.md) and [FortiSwitch 1.1.0](docs/releases/1.1.0.md). [Previous FortiSwitch 1.0.0](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/tag/v1.0.0)
+Release notes for [FortiExtender 1.0.1](docs/releases/fortiextender-1.0.1.md), [FortiAnalyzer 1.0.0](docs/releases/fortianalyzer-1.0.0.md), [FortiGate 1.0.0](docs/releases/fortigate-1.0.0.md) and [FortiSwitch 1.1.0](docs/releases/1.1.0.md). [Previous FortiSwitch 1.0.0](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/tag/v1.0.0)
 
 The latest development files are [FortiSwitch](templates/fortiswitch.yaml), [FortiGate](templates/fortigate.yaml), [FortiExtender](templates/fortiextender.yaml) and [FortiAnalyzer](templates/fortianalyzer.yaml) on `main`. Extract the ZIP before importing. Keep **Delete missing** off during upgrades.
 
@@ -28,6 +28,8 @@ The [field check](docs/forti-vm.md#fortianalyzer-100) on 7.4.10 build 2778 confi
 Start with the [FortiManager pilot guide](docs/fortimanager.md), [standalone probe](tools/probe_forti_vm.py) and [read-only verification SQL](tools/verify-forti-vm.sql).
 
 ## FortiExtender by SNMP
+
+Version 1.0.1 skips percentage-based bandwidth warnings by default on numbered LTE interfaces that can report unreliable speeds. Traffic collection and Ethernet alerts continue as before. See the [upgrade instructions](docs/fortiextender.md#upgrade-from-100) and [optional per-interface capacity settings](docs/fortiextender.md#lte-utilization-policy).
 
 The [101G field check](docs/fortiextender.md#101g-field-results) on firmware 7.6.5 build 520 confirmed all five discovery rules, 101 discovered items, zero unsupported items, four dashboard pages and seven populated inventory fields. See the [read-only probe](tools/probe_fortiextender.py) and [verification checklist](docs/fortiextender.md#101g-verification-checklist) for interface, cellular and data usage checks.
 

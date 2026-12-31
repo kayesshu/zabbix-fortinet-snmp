@@ -594,7 +594,7 @@ zabbix_export:
       value: Fortinet
     vendor:
       name: Community
-      version: 7.4-1.0.0
+      version: 7.4-1.0.1
     macros:
     - macro: '{$FEX.IF.MATCHES}'
       value: ^.+$
@@ -610,7 +610,19 @@ zabbix_export:
       description: Sustained discards per second in either direction.
     - macro: '{$FEX.UTIL.WARN}'
       value: '90'
-      description: Sustained bandwidth per direction as a percentage of the current nonzero link speed.
+      description: Sustained bandwidth percentage per direction, using configured capacity or the reported link speed.
+    - macro: '{$FEX.UTIL.ALERT}'
+      value: '1'
+      description: Set to 0 for an interface to suppress only the high bandwidth warning.
+    - macro: '{$FEX.UTIL.ALERT:regex:"(?i)^lte[0-9]+$"}'
+      value: '0'
+      description: LTE interfaces can report placeholder speeds. Supply capacities and enable with an exact interface context.
+    - macro: '{$FEX.UTIL.RX.BPS}'
+      value: '0'
+      description: Receive capacity in bits/s. With either capacity set, only directions with a positive capacity are checked. Both zero uses reported speed.
+    - macro: '{$FEX.UTIL.TX.BPS}'
+      value: '0'
+      description: Transmit capacity in bits/s. With either capacity set, only directions with a positive capacity are checked. Both zero uses reported speed.
     - macro: '{$FEX.STATE.MIN}'
       value: '1'
       description: Minimum expected complete state rows before filters.
@@ -924,10 +936,24 @@ zabbix_export:
       trigger_prototypes:
       - uuid: 6f010491d7ce4bbe993201f196f70ecd
         name: High bandwidth on {#LABEL}
-        expression: last(/FortiExtender by SNMP/fex.traffic.speed[{#SNMPINDEX}])>0 and nodata(/FortiExtender by SNMP/fex.traffic.speed[{#SNMPINDEX}],3m)=0
-          and ((count(/FortiExtender by SNMP/fex.traffic.rx[{#SNMPINDEX}],#3)=3 and min(/FortiExtender by SNMP/fex.traffic.rx[{#SNMPINDEX}],#3)>last(/FortiExtender
-          by SNMP/fex.traffic.speed[{#SNMPINDEX}])*{$FEX.UTIL.WARN}/100 and nodata(/FortiExtender by SNMP/fex.traffic.rx[{#SNMPINDEX}],5m)=0) or (count(/FortiExtender
-          by SNMP/fex.traffic.tx[{#SNMPINDEX}],#3)=3 and min(/FortiExtender by SNMP/fex.traffic.tx[{#SNMPINDEX}],#3)>last(/FortiExtender by SNMP/fex.traffic.speed[{#SNMPINDEX}])*{$FEX.UTIL.WARN}/100
+        expression: >-
+          {$FEX.UTIL.ALERT:"{#LABEL}"}=1 and (
+          ({$FEX.UTIL.RX.BPS:"{#LABEL}"}=0 and {$FEX.UTIL.TX.BPS:"{#LABEL}"}=0
+          and last(/FortiExtender by SNMP/fex.traffic.speed[{#SNMPINDEX}])>0
+          and nodata(/FortiExtender by SNMP/fex.traffic.speed[{#SNMPINDEX}],3m)=0
+          and ((count(/FortiExtender by SNMP/fex.traffic.rx[{#SNMPINDEX}],#3)=3
+          and min(/FortiExtender by SNMP/fex.traffic.rx[{#SNMPINDEX}],#3)>last(/FortiExtender by SNMP/fex.traffic.speed[{#SNMPINDEX}])*{$FEX.UTIL.WARN}/100
+          and nodata(/FortiExtender by SNMP/fex.traffic.rx[{#SNMPINDEX}],5m)=0)
+          or (count(/FortiExtender by SNMP/fex.traffic.tx[{#SNMPINDEX}],#3)=3
+          and min(/FortiExtender by SNMP/fex.traffic.tx[{#SNMPINDEX}],#3)>last(/FortiExtender by SNMP/fex.traffic.speed[{#SNMPINDEX}])*{$FEX.UTIL.WARN}/100
+          and nodata(/FortiExtender by SNMP/fex.traffic.tx[{#SNMPINDEX}],5m)=0)))
+          or ({$FEX.UTIL.RX.BPS:"{#LABEL}"}>0
+          and count(/FortiExtender by SNMP/fex.traffic.rx[{#SNMPINDEX}],#3)=3
+          and min(/FortiExtender by SNMP/fex.traffic.rx[{#SNMPINDEX}],#3)>{$FEX.UTIL.RX.BPS:"{#LABEL}"}*{$FEX.UTIL.WARN}/100
+          and nodata(/FortiExtender by SNMP/fex.traffic.rx[{#SNMPINDEX}],5m)=0)
+          or ({$FEX.UTIL.TX.BPS:"{#LABEL}"}>0
+          and count(/FortiExtender by SNMP/fex.traffic.tx[{#SNMPINDEX}],#3)=3
+          and min(/FortiExtender by SNMP/fex.traffic.tx[{#SNMPINDEX}],#3)>{$FEX.UTIL.TX.BPS:"{#LABEL}"}*{$FEX.UTIL.WARN}/100
           and nodata(/FortiExtender by SNMP/fex.traffic.tx[{#SNMPINDEX}],5m)=0))
         priority: WARNING
         dependencies:

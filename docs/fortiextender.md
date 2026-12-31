@@ -1,4 +1,4 @@
-# FortiExtender by SNMP · 1.0.0
+# FortiExtender by SNMP · 1.0.1
 
 This single template targets a directly polled FortiExtender 101G on Zabbix 7.4. Test the device first. Firmware and the allowed SNMP view determine whether the vendor tables work. The public [FORTINET-FORTIEXTENDER-MIB](https://github.com/librenms/librenms/blob/090611f6c1add1d14bef94d7ad1eeac9e6ee9288/mibs/fortinet/FORTINET-FORTIEXTENDER-MIB) is dated April 2020 and has no explicit 101G model entry.
 
@@ -39,14 +39,43 @@ python3 tools/probe_fortiextender.py --mib-only --mibs FORTINET-CORE-MIB.mib FOR
 
 When the core checks pass, import [fortiextender.yaml](../templates/fortiextender.yaml) with **Delete missing** off. Use one test host with the same SNMP interface settings as the probe. Start with max repetitions 5 and keep pilot notifications out of production actions. Link **FortiExtender by SNMP** once. Back up local changes before updating a pilot. Avoid linking older templates with overlapping keys or inventory fields to the same host. No external scripts or MIB files are needed for polling.
 
+### Upgrade from 1.0.0
+
+Version 1.0.1 changes the high-bandwidth trigger prototype and its macros. It leaves SNMP polling, data retention, inventory, graphs and all other alerts unchanged.
+
+1. Export your current template as a backup. Review local edits. This template update applies to every linked FortiExtender host.
+2. In **Data collection → Templates → Import**, select `templates/fortiextender.yaml`. Enable **Update existing** for Templates, Discovery rules and Triggers. Keep **Delete missing** off. Skip dashboard updates if you have local dashboard edits. Review the diff, import and leave hosts linked.
+3. Check that the template version is `7.4-1.0.1` and that the LTE regex macro is present. The inherited alert expression updates when **Bandwidth discovery** processes its next result. Unchanged discovery data has a one-hour heartbeat. Allow up to an hour plus configuration refresh and a few polls. A restart is unnecessary.
+4. Confirm that **High bandwidth on lte1** returns to OK and the **Received** and **Sent** histories still advance. The Speed item can continue to show 1 Kbps. If the warning persists, check the exact interface label, the discovered trigger expression and inherited or host-level macro values.
+
+### LTE utilization policy
+
+A 101G reported a constant 1,000 bits/s on an LTE interface while measured traffic exceeded that rate. The default 90% threshold therefore became 900 bits/s. This value cannot establish radio saturation. The default template now skips the percentage warning for labels matching `(?i)^lte[0-9]+$`, including lte1 and LTE2. It continues to collect speed, RX, TX, link status, packet quality and cellular metrics. Other interfaces retain the previous percentage check.
+
+The optional [read-only LTE report](../tools/fex-lte1.sql) summarizes the past 24 hours of reported speed and the three readings at the latest matching warning within seven days. It uses current readings if there is no such event. Edit the example technical host name and interface label before running `mysql --table zabbix < tools/fex-lte1.sql` on a MySQL 8 or MariaDB installation with SQL history.
+
+To suppress only this warning on another label, set the host macro `{$FEX.UTIL.ALERT:"wan-cellular"}` to `0` using the exact discovered label. Do not exclude the interface from discovery.
+
+If a fixed service limit is known, set exact host macros with capacities in bits/s. For example, a 20 Mbit/s receive and 5 Mbit/s transmit limit would use the following values. Set the capacity values and enable the alert in the same update.
+
+| Host macro | Example |
+|---|---:|
+| `{$FEX.UTIL.RX.BPS:"lte1"}` | 20000000 |
+| `{$FEX.UTIL.TX.BPS:"lte1"}` | 5000000 |
+| `{$FEX.UTIL.ALERT:"lte1"}` | 1 |
+
+When either capacity is positive, only directions with a positive capacity are checked. When both are zero, an enabled warning uses the reported nonzero link speed again. Keep the default alert setting on LTE unless a meaningful reference is available. The trigger checks three consecutive samples in either direction against `{$FEX.UTIL.WARN}` (default 90%). A fixed limit measures use of that configured budget. Actual LTE throughput varies.
+
+In a Zabbix 7.4.14 SNMPv2c simulation, the previous version alerted on two LTE labels reporting 1,000 bits/s. Both recovered on the updated rule after rediscovery while a busy Ethernet port remained in warning. The lab confirmed independent RX and TX settings, continued collection, 101 preserved discovered item IDs and zero unsupported items.
+
 ### Upgrade from 0.3.0
 
-The 1.0.0 release changes only the template description and vendor version. No monitoring changes are required on a working 0.3.0 system. To display `7.4-1.0.0`, export any local customizations, import the YAML with **Update existing** enabled, review the diff and leave **Delete missing** off. Keep the existing host linked.
+Follow the 1.0.0 upgrade instructions above. The LTE warning policy changes when upgrading directly from 0.3.0.
 
 ### Upgrade from 0.2.0
 
 1. Save the **Info** messages for the four failed walks before importing. Keep private details local. Export any customized template for rollback.
-2. Update the existing template in place with **Update existing** and **Create new** enabled. Keep **Delete missing** off and the existing host link intact. This updates all linked pilot hosts. Confirm vendor version `7.4-1.0.0`.
+2. Update the existing template in place with **Update existing** and **Create new** enabled. Keep **Delete missing** off and the existing host link intact. This updates all linked pilot hosts. Confirm vendor version `7.4-1.0.1`.
 3. On the host, run **Execute now** for `fex.modem.walk` and `fex.usage.walk` to discover the two independent indexes. Trigger the hourly inventory checks listed below for an early refresh. Leave the working interface settings unchanged.
 4. Allow 10–15 minutes and run the updated verification SQL. If either index walk still fails, inspect the specific Info message. The probe used one repetition on these two columns. For a controlled test, temporarily set max repetitions to 1 on this pilot interface, repeat the two checks and restore the original value. This setting also affects the working interface walks and can increase traffic. Avoid server-wide changes.
 
@@ -101,7 +130,7 @@ Use the five stored counts to check discovery. If they remain blank, select **Da
 
 The 0.3.0 pilot on one FortiExtender 101G running 7.6.5 build 520 passed the collection and inventory checks using SNMPv2c. All five discovery rules were normal. Zabbix reported 33 direct SNMP checks, 101 discovered items, zero unsupported items and no missing runtime states. Both the system name and serial number had fresh samples, and all seven mapped inventory fields were populated.
 
-All nine interfaces had recent RX, TX and speed samples. Five reported a speed of zero. The high-bandwidth trigger requires a positive speed. Traffic counters continue to update even when the device supplies no usable link capacity. Check the individual interfaces before interpreting utilization.
+All nine interfaces had recent RX, TX and speed samples. Five reported a speed of zero. The default automatic speed check requires a positive speed. LTE labels are excluded from this alert by default in 1.0.1. Traffic counters continue to update even when the device supplies no usable link capacity. Check the individual interfaces before interpreting utilization.
 
 The five-minute window contained five samples each for RSSI, RSRP, RSRQ and SINR, and two for signal strength, which is polled every two minutes. Both usage items had recent samples. The operator also confirmed dashboard rendering on the 101G deployment. Sample counts cover a single collection window. Trigger recovery was exercised separately in the lab.
 
