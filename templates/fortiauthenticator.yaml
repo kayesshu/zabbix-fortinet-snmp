@@ -1,0 +1,2549 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+  - uuid: cf925358f2e04d18b7b877dab5bf387a
+    name: Templates/Network devices/Fortinet SNMP
+  templates:
+  - uuid: 1aec100794d24ab2a9954ef75f649638
+    template: FortiAuthenticator VM by SNMP
+    name: FortiAuthenticator VM by SNMP
+    description: FortiAuthenticator VM for 8.0.5 build 0235 and Zabbix 7.4. Use only a host interface configured for SNMPv3 authPriv with SHA-256
+      and AES-256. Credentials and transport are configured on the host. Numeric OIDs. Five-minute counts are rolling windows.
+    groups:
+    - name: Templates/Network devices/Fortinet SNMP
+    items:
+    - uuid: 6d5c3fdf31b44f35b633314483f8eb77
+      name: SNMP agent uptime
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.3.0]
+      key: facvm.uptime
+      delay: 1m
+      history: 14d
+      value_type: UNSIGNED
+      tags:
+      - tag: component
+        value: system
+      units: uptime
+      preprocessing:
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+      description: Time since management subsystem initialization. TimeTicks wraps after about 497 days.
+      triggers:
+      - uuid: e0e7761c8ac14b18af97c6274c645199
+        name: FortiAuthenticator VM SNMP uptime missing for 5 minutes
+        expression: nodata(/FortiAuthenticator VM by SNMP/facvm.uptime,5m)=1
+        priority: HIGH
+    - uuid: 6e679ade18054d9bafed6294e994a1d9
+      name: Model object ID
+      type: SNMP_AGENT
+      snmp_oid: get[1.3.6.1.2.1.1.2.0]
+      key: facvm.objectid
+      delay: 1h
+      history: 14d
+      value_type: CHAR
+      tags:
+      - tag: component
+        value: system
+      trends: '0'
+      triggers:
+      - uuid: dc3a29d865794ad7845e652abfc4908a
+        name: Unexpected model for FortiAuthenticator VM
+        expression: find(/FortiAuthenticator VM by SNMP/facvm.objectid,,"regexp","^[.]?1[.]3[.]6[.]1[.]4[.]1[.]12356[.]113[.]100[.]101$")=0
+        priority: WARNING
+        dependencies:
+        - name: FortiAuthenticator VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAuthenticator VM by SNMP/facvm.uptime,5m)=1
+    - uuid: e76e7e64f9e04e96b8add2511e8a77ef
+      name: Port raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.2,1.3.6.1.2.1.2.2.1.7,1.3.6.1.2.1.2.2.1.8]
+      key: facvm.state.walk
+      delay: 1m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: 2e655b621fe6488b9ff0aff18593c6d7
+      name: Port complete rows
+      type: DEPENDENT
+      key: facvm.state.rows
+      history: 14d
+      master_item:
+        key: facvm.state.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFADMINSTATUS}'
+        - 1.3.6.1.2.1.2.2.1.7
+        - '0'
+        - '{#IFOPERSTATUS}'
+        - 1.3.6.1.2.1.2.2.1.8
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              if (!(valid(r['{#IFADMINSTATUS}']) && valid(r['{#IFOPERSTATUS}']))) continue;
+              rows.push(row);
+          }
+          return rows.length;
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: 6b7f4449cfa843738fb0c73946fe668c
+        name: Port data missing or below expected count
+        expression: '{$FACVM.STATE.MIN}>0 and (nodata(/FortiAuthenticator VM by SNMP/facvm.state.rows,12m)=1 or (count(/FortiAuthenticator VM by SNMP/facvm.state.rows,#2)=2
+          and max(/FortiAuthenticator VM by SNMP/facvm.state.rows,#2)<{$FACVM.STATE.MIN}))'
+        priority: WARNING
+        dependencies:
+        - name: FortiAuthenticator VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAuthenticator VM by SNMP/facvm.uptime,5m)=1
+    - uuid: d3a13ebc432541e2bb63b737aa1363a5
+      name: Bandwidth raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.2,1.3.6.1.2.1.31.1.1.1.6,1.3.6.1.2.1.31.1.1.1.10,1.3.6.1.2.1.2.2.1.10,1.3.6.1.2.1.2.2.1.16,1.3.6.1.2.1.31.1.1.1.15,1.3.6.1.2.1.2.2.1.5]
+      key: facvm.traffic.walk
+      delay: '{$FACVM.TRAFFIC.INTERVAL}'
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: afeed0943b1748ce9db362af915a8e70
+      name: Bandwidth complete rows
+      type: DEPENDENT
+      key: facvm.traffic.rows
+      history: 14d
+      master_item:
+        key: facvm.traffic.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFHCINOCTETS}'
+        - 1.3.6.1.2.1.31.1.1.1.6
+        - '0'
+        - '{#IFHCOUTOCTETS}'
+        - 1.3.6.1.2.1.31.1.1.1.10
+        - '0'
+        - '{#IFINOCTETS}'
+        - 1.3.6.1.2.1.2.2.1.10
+        - '0'
+        - '{#IFOUTOCTETS}'
+        - 1.3.6.1.2.1.2.2.1.16
+        - '0'
+        - '{#IFHIGHSPEED}'
+        - 1.3.6.1.2.1.31.1.1.1.15
+        - '0'
+        - '{#IFSPEED}'
+        - 1.3.6.1.2.1.2.2.1.5
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              var hc = valid(r['{#IFHCINOCTETS}']) && valid(r['{#IFHCOUTOCTETS}']);
+              if (!hc && !(valid(r['{#IFINOCTETS}']) && valid(r['{#IFOUTOCTETS}']))) continue;
+              var high = valid(r['{#IFHIGHSPEED}']) && (Number(r['{#IFHIGHSPEED}']) > 0 || !valid(r['{#IFSPEED}']));
+              row['{#RXOID}'] = hc ? '1.3.6.1.2.1.31.1.1.1.6' : '1.3.6.1.2.1.2.2.1.10';
+              row['{#TXOID}'] = hc ? '1.3.6.1.2.1.31.1.1.1.10' : '1.3.6.1.2.1.2.2.1.16';
+              row['{#SPEEDOID}'] = high ? '1.3.6.1.2.1.31.1.1.1.15' : '1.3.6.1.2.1.2.2.1.5';
+              row['{#SCALE}'] = high ? '1000000' : '1';
+              row['{#WIDTH}'] = hc ? '64' : '32';
+              rows.push(row);
+          }
+          return rows.length;
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: 949561e9b13c4e98b6abdbbda0af57b3
+        name: Bandwidth data missing or below expected count
+        expression: '{$FACVM.TRAFFIC.MIN}>0 and (nodata(/FortiAuthenticator VM by SNMP/facvm.traffic.rows,12m)=1 or (count(/FortiAuthenticator VM by SNMP/facvm.traffic.rows,#2)=2
+          and max(/FortiAuthenticator VM by SNMP/facvm.traffic.rows,#2)<{$FACVM.TRAFFIC.MIN}))'
+        priority: WARNING
+        dependencies:
+        - name: FortiAuthenticator VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAuthenticator VM by SNMP/facvm.uptime,5m)=1
+    - uuid: 49630421b9f1494a94a26fc69598e162
+      name: Packet quality raw walk
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.1.2,1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.2,1.3.6.1.2.1.2.2.1.14,1.3.6.1.2.1.2.2.1.20,1.3.6.1.2.1.2.2.1.13,1.3.6.1.2.1.2.2.1.19]
+      key: facvm.quality.walk
+      delay: 1m
+      history: '0'
+      value_type: TEXT
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+    - uuid: 43a37d6f17d640b4b573d3719678bf27
+      name: Packet quality complete rows
+      type: DEPENDENT
+      key: facvm.quality.rows
+      history: 14d
+      master_item:
+        key: facvm.quality.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFINERRORS}'
+        - 1.3.6.1.2.1.2.2.1.14
+        - '0'
+        - '{#IFOUTERRORS}'
+        - 1.3.6.1.2.1.2.2.1.20
+        - '0'
+        - '{#IFINDISCARDS}'
+        - 1.3.6.1.2.1.2.2.1.13
+        - '0'
+        - '{#IFOUTDISCARDS}'
+        - 1.3.6.1.2.1.2.2.1.19
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              if (!(valid(r['{#IFINERRORS}']) && valid(r['{#IFOUTERRORS}']) && valid(r['{#IFINDISCARDS}']) && valid(r['{#IFOUTDISCARDS}']))) continue;
+              rows.push(row);
+          }
+          return rows.length;
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: collection
+      description: Counts complete instances before filtering. Set a minimum based on inventory.
+      triggers:
+      - uuid: 286bdc2b495e408281caf127345c0f85
+        name: Packet quality data missing or below expected count
+        expression: '{$FACVM.QUALITY.MIN}>0 and (nodata(/FortiAuthenticator VM by SNMP/facvm.quality.rows,12m)=1 or (count(/FortiAuthenticator VM by SNMP/facvm.quality.rows,#2)=2
+          and max(/FortiAuthenticator VM by SNMP/facvm.quality.rows,#2)<{$FACVM.QUALITY.MIN}))'
+        priority: WARNING
+        dependencies:
+        - name: FortiAuthenticator VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAuthenticator VM by SNMP/facvm.uptime,5m)=1
+    - uuid: 177c5bfb27124a579ee4356086e15997
+      name: Inventory type
+      key: facvm.inventory.type
+      type: DEPENDENT
+      value_type: CHAR
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      master_item:
+        key: facvm.objectid
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - ^\.?1\.3\.6\.1\.4\.1\.12356\.113\.100\.101$
+        - Authentication appliance
+        error_handler: DISCARD_VALUE
+      inventory_link: TYPE
+    - uuid: 204c7e9b1a1d41cc80220f22cfb2d2c5
+      name: Inventory vendor
+      key: facvm.inventory.vendor
+      type: DEPENDENT
+      value_type: CHAR
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      master_item:
+        key: facvm.objectid
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - ^\.?1\.3\.6\.1\.4\.1\.12356\.113\.100\.101$
+        - Fortinet
+        error_handler: DISCARD_VALUE
+      inventory_link: VENDOR
+    - uuid: 9feab8f0b3dc4bcf84541312a7095b1b
+      name: System name
+      key: facvm.name
+      type: SNMP_AGENT
+      value_type: CHAR
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      inventory_link: NAME
+      snmp_oid: get[1.3.6.1.2.1.1.5.0]
+      delay: 1h
+    - uuid: 2cfdab1b70674d4d952ff54459e9ed74
+      name: Model
+      key: facvm.inventory.model
+      type: SNMP_AGENT
+      value_type: CHAR
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      inventory_link: MODEL
+      snmp_oid: get[1.3.6.1.4.1.12356.113.1.1.0]
+      delay: 1h
+    - uuid: c711b4f41cbe4b88baa8d78c86e907f2
+      name: Serial number
+      key: facvm.serial
+      type: SNMP_AGENT
+      value_type: CHAR
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      inventory_link: SERIALNO_A
+      snmp_oid: get[1.3.6.1.4.1.12356.113.1.2.0]
+      delay: 1h
+    - uuid: a1b79cf03f494b2582302ec06e60bc29
+      name: Firmware version
+      key: facvm.version
+      type: SNMP_AGENT
+      value_type: CHAR
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      inventory_link: OS_FULL
+      snmp_oid: get[1.3.6.1.4.1.12356.113.1.3.0]
+      delay: 1h
+    - uuid: b69aeca667824796a694e1c82db64e9e
+      name: Operating system
+      key: facvm.inventory.os
+      type: DEPENDENT
+      value_type: CHAR
+      history: 14d
+      tags:
+      - tag: component
+        value: inventory
+      trends: '0'
+      master_item:
+        key: facvm.version
+      preprocessing:
+      - type: REGEX
+        parameters:
+        - (?i)(?:^|[^0-9.])v?([0-9]+\.[0-9]+\.[0-9]+)(?:[^0-9.]|$)
+        - FortiAuthenticator \1
+        error_handler: DISCARD_VALUE
+      inventory_link: OS
+    - uuid: 3d9283ec7c9e4db8a6eb384670f480d6
+      name: CPU utilization
+      key: facvm.cpu
+      type: SNMP_AGENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: system
+      units: '%'
+      preprocessing:
+      - type: IN_RANGE
+        parameters:
+        - '0'
+        - '100'
+        error_handler: DISCARD_VALUE
+      snmp_oid: get[1.3.6.1.4.1.12356.113.1.4.0]
+      delay: 1m
+      description: facSysCpuUsage. Confirm the percentage against the VM dashboard. Discards values outside 0–100.
+      triggers:
+      - uuid: 42a02787c3a44f75bc457a23f0af3f84
+        name: High cpu utilization
+        expression: count(/FortiAuthenticator VM by SNMP/facvm.cpu,#3)=3 and min(/FortiAuthenticator VM by SNMP/facvm.cpu,#3)>{$FACVM.CPU.WARN} and nodata(/FortiAuthenticator
+          VM by SNMP/facvm.cpu,5m)=0
+        priority: WARNING
+        dependencies:
+        - name: FortiAuthenticator VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAuthenticator VM by SNMP/facvm.uptime,5m)=1
+      - uuid: 6500cd97ace64e5799b50a236f633a03
+        name: CPU utilization missing for 10 minutes
+        expression: nodata(/FortiAuthenticator VM by SNMP/facvm.cpu,10m)=1
+        priority: WARNING
+        dependencies:
+        - name: FortiAuthenticator VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAuthenticator VM by SNMP/facvm.uptime,5m)=1
+    - uuid: 8aadcb16cc89476ba8c75060a6099d89
+      name: Memory utilization
+      key: facvm.memory
+      type: SNMP_AGENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: system
+      units: '%'
+      preprocessing:
+      - type: IN_RANGE
+        parameters:
+        - '0'
+        - '100'
+        error_handler: DISCARD_VALUE
+      snmp_oid: get[1.3.6.1.4.1.12356.113.1.5.0]
+      delay: 1m
+      description: facSysMemUsage. Confirm the percentage against the VM dashboard. Discards values outside 0–100.
+      triggers:
+      - uuid: d72ab0daa3bd4ba8ba244a22c29f3130
+        name: High memory utilization
+        expression: count(/FortiAuthenticator VM by SNMP/facvm.memory,#3)=3 and min(/FortiAuthenticator VM by SNMP/facvm.memory,#3)>{$FACVM.MEMORY.WARN}
+          and nodata(/FortiAuthenticator VM by SNMP/facvm.memory,5m)=0
+        priority: WARNING
+        dependencies:
+        - name: FortiAuthenticator VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAuthenticator VM by SNMP/facvm.uptime,5m)=1
+      - uuid: 9a8945c6032240b5a09d9cf286833e56
+        name: Memory utilization missing for 10 minutes
+        expression: nodata(/FortiAuthenticator VM by SNMP/facvm.memory,10m)=1
+        priority: WARNING
+        dependencies:
+        - name: FortiAuthenticator VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAuthenticator VM by SNMP/facvm.uptime,5m)=1
+    - uuid: 5691b11b80a24bb5a5dcf5fa3cb5c74f
+      name: Log disk utilization
+      key: facvm.disk
+      type: SNMP_AGENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: system
+      units: '%'
+      preprocessing:
+      - type: IN_RANGE
+        parameters:
+        - '0'
+        - '100'
+        error_handler: DISCARD_VALUE
+      snmp_oid: get[1.3.6.1.4.1.12356.113.1.6.0]
+      delay: 1m
+      description: facSysLogDiskUsage. Confirm the percentage against the VM dashboard. Discards values outside 0–100.
+      triggers:
+      - uuid: 6e41351dd65d460a93ad554a1c5377a9
+        name: High log disk utilization
+        expression: count(/FortiAuthenticator VM by SNMP/facvm.disk,#3)=3 and min(/FortiAuthenticator VM by SNMP/facvm.disk,#3)>{$FACVM.DISK.WARN} and nodata(/FortiAuthenticator
+          VM by SNMP/facvm.disk,5m)=0
+        priority: WARNING
+        dependencies:
+        - name: FortiAuthenticator VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAuthenticator VM by SNMP/facvm.uptime,5m)=1
+      - uuid: 7bcedfe3037b40bbbf800f45af30387e
+        name: Log disk utilization missing for 10 minutes
+        expression: nodata(/FortiAuthenticator VM by SNMP/facvm.disk,10m)=1
+        priority: WARNING
+        dependencies:
+        - name: FortiAuthenticator VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAuthenticator VM by SNMP/facvm.uptime,5m)=1
+    - uuid: add3d0f09e8d4d7cb746a1df72dd42a3
+      name: HA state
+      key: facvm.ha
+      type: SNMP_AGENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: availability
+      snmp_oid: get[1.3.6.1.4.1.12356.113.1.201.1.0]
+      delay: 1m
+      valuemap:
+        name: FortiAuthenticator HA
+    - uuid: b798a42dc68b4e85979e38d93612da08
+      name: Authentication and capacity raw walk
+      key: facvm.auth.walk
+      type: SNMP_AGENT
+      value_type: TEXT
+      history: '0'
+      tags:
+      - tag: component
+        value: raw
+      trends: '0'
+      snmp_oid: walk[1.3.6.1.4.1.12356.113.1.202]
+      delay: 1m
+      description: Aggregate FAC authentication subtree. Raw history disabled.
+    - uuid: 71225d7491a14c19929b4e2b6322507a
+      name: Local users
+      key: facvm.users
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: capacity
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.1.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facAuthUserCount.0. Local users.
+    - uuid: 97178d049f874044bba07e83ff9f2572
+      name: User groups
+      key: facvm.groups
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: capacity
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.2.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facAuthGroupCount.0. User groups.
+    - uuid: 639995209e174e438e834affafa6d234
+      name: FortiTokens
+      key: facvm.tokens
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: capacity
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.3.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facFortiTokenCount.0. FortiTokens.
+    - uuid: 47f3f2860bbe42cf911602e709bb9b8e
+      name: Local users remaining
+      key: facvm.users.free
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: capacity
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.4.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facAuthUsersRemaining.0. Local users remaining.
+    - uuid: 455ae24915fe410fa53c6af156ac531a
+      name: User groups remaining
+      key: facvm.groups.free
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: capacity
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.5.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facAuthGroupRemaining.0. User groups remaining.
+    - uuid: c935cf738c204e2c981f929f462df25a
+      name: FortiTokens remaining
+      key: facvm.tokens.free
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: capacity
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.6.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facFortiTokenRemaining.0. FortiTokens remaining.
+    - uuid: eab81828ed7649d1abd0ff175ff9b0fe
+      name: RADIUS clients
+      key: facvm.nas
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: capacity
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.7.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facRadiusNasCount.0. RADIUS clients.
+    - uuid: 87672e566d1643368f22a869861217cc
+      name: RADIUS clients remaining
+      key: facvm.nas.free
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: capacity
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.8.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facRadiusNasRemaining.0. RADIUS clients remaining.
+    - uuid: c6a9c7439d574a9b8398fd1a582db5d5
+      name: User certificates
+      key: facvm.certs
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: capacity
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.9.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facUserCertificateCount.0. User certificates.
+    - uuid: d00ba14f1f104ebab950c0b68730c2c5
+      name: RADIUS logins since startup
+      key: facvm.radius.logins.total
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: radius
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.10.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facRadiusLoginsTotal.0. RADIUS logins since startup.
+    - uuid: 7aaa6b8cf46e471bb5eca46178437789
+      name: RADIUS logins in the last 5 minutes
+      key: facvm.radius.logins.5m
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: radius
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.11.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facRadiusLogins5Mins.0. Rolling five-minute count. Adjacent samples overlap.
+    - uuid: 74df60fbf96b416c9f80bd0fef8224ad
+      name: RADIUS failures since startup
+      key: facvm.radius.failed.total
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: radius
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.12.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facRadiusFailuresTotal.0. RADIUS failures since startup.
+    - uuid: 26391dbd6ecf40c3955978c89b6b1bee
+      name: RADIUS failures in the last 5 minutes
+      key: facvm.radius.failed.5m
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: radius
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.13.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facRadiusFailures5Mins.0. Rolling five-minute count. Adjacent samples overlap.
+    - uuid: 958d77015bfe47a99db9caed2bc53d4a
+      name: RADIUS accounting records since startup
+      key: facvm.radius.accounting.total
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: radius
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.14.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facRadiusAccountingTotal.0. RADIUS accounting records since startup.
+    - uuid: 93293471ca1e4c5ca20615bb9c07b513
+      name: RADIUS accounting records in the last 5 minutes
+      key: facvm.radius.accounting.5m
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: radius
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.15.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facRadiusAccounting5Mins.0. Rolling five-minute count. Adjacent samples overlap.
+    - uuid: bbfa9d0caa974f68976b533dbcf7c660
+      name: LDAP logins since startup
+      key: facvm.ldap.logins.total
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: ldap
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.16.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facLdapLoginsTotal.0. LDAP logins since startup.
+    - uuid: 612a8c01af7b4905b7d5d07a1e9a9bef
+      name: LDAP logins in the last 5 minutes
+      key: facvm.ldap.logins.5m
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: ldap
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.17.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facLdapLogins5Mins.0. Rolling five-minute count. Adjacent samples overlap.
+    - uuid: 4ffaac40332d4d42861320a16b0a0557
+      name: LDAP failures since startup
+      key: facvm.ldap.failed.total
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: ldap
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.18.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facLdapFailuresTotal.0. LDAP failures since startup.
+    - uuid: d42f8b29770c4be49ff115fef1af9745
+      name: LDAP failures in the last 5 minutes
+      key: facvm.ldap.failed.5m
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: ldap
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.19.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facLdapFailures5Mins.0. Rolling five-minute count. Adjacent samples overlap.
+    - uuid: 0de5cb5e97004c15a63bfb8902f5e854
+      name: Authentication events since startup
+      key: facvm.auth.events.total
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: auth
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.20.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facAuthEventsTotal.0. Authentication events since startup.
+    - uuid: 84f48f1952c646d2a41695c19c1270dc
+      name: Authentication events in the last 5 minutes
+      key: facvm.auth.events.5m
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: auth
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.21.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facAuthEvents5Mins.0. Rolling five-minute count. Adjacent samples overlap.
+      triggers:
+      - uuid: 18e061549c534f4ca54535901ad4ee78
+        name: Authentication event data missing for 10 minutes
+        expression: nodata(/FortiAuthenticator VM by SNMP/facvm.auth.events.5m,10m)=1
+        priority: WARNING
+        dependencies:
+        - name: FortiAuthenticator VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAuthenticator VM by SNMP/facvm.uptime,5m)=1
+    - uuid: 2e75bd58bffe49c8a4ec16067c6f664f
+      name: Authentication failures since startup
+      key: facvm.auth.failed.total
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: auth
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.22.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facAuthFailuresTotal.0. Authentication failures since startup.
+    - uuid: 3f2f4bc90f054cbf9a5c1180a5c3f846
+      name: Authentication failures in the last 5 minutes
+      key: facvm.auth.failed.5m
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: auth
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.23.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facAuthFailures5Mins.0. Rolling five-minute count. Adjacent samples overlap.
+      triggers:
+      - uuid: af912404d706426194e9968eb97e3a7a
+        name: High authentication failure count
+        expression: '{$FACVM.AUTH.FAILURES.WARN}>0 and last(/FortiAuthenticator VM by SNMP/facvm.auth.failed.5m)>={$FACVM.AUTH.FAILURES.WARN} and nodata(/FortiAuthenticator
+          VM by SNMP/facvm.auth.failed.5m,5m)=0'
+        priority: WARNING
+        dependencies:
+        - name: FortiAuthenticator VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAuthenticator VM by SNMP/facvm.uptime,5m)=1
+    - uuid: 509875f2ba1b465ba2415ad192107f05
+      name: RADIUS proxy requests received since startup
+      key: facvm.proxy.in
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: proxy
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.24.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facRadiusProxyInTotal.0. RADIUS proxy requests received since startup.
+    - uuid: 186bfe9d07ff4d1081bfed4158e62ecf
+      name: RADIUS proxy requests sent since startup
+      key: facvm.proxy.out
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: proxy
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.25.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facRadiusProxyOutTotal.0. RADIUS proxy requests sent since startup.
+    - uuid: 90ba7f437e054c939e116763095112cc
+      name: FSSO users
+      key: facvm.fsso
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: capacity
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.26.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facFssoUserCount.0. FSSO users.
+    - uuid: 86f98315f8ba429aa833d950348bb9b8
+      name: FSSO users remaining
+      key: facvm.fsso.free
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: capacity
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.27.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facFssoUserRemaining.0. FSSO users remaining.
+    - uuid: 0904a4b504de4e229a5905ffae0dab86
+      name: RAID status
+      key: facvm.raid
+      type: DEPENDENT
+      value_type: UNSIGNED
+      history: 14d
+      tags:
+      - tag: component
+        value: storage
+      master_item:
+        key: facvm.auth.walk
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.12356.113.1.202.28.0
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: MATCHES_REGEX
+        parameters:
+        - ^[0-9]+$
+        error_handler: DISCARD_VALUE
+      description: facRaidStatus.0. RAID status.
+      valuemap:
+        name: FortiAuthenticator RAID
+      triggers:
+      - uuid: db5b59d9280f43079a4da5cc7c53b531
+        name: RAID degraded or failed
+        expression: (last(/FortiAuthenticator VM by SNMP/facvm.raid)=2 or last(/FortiAuthenticator VM by SNMP/facvm.raid)=3) and nodata(/FortiAuthenticator
+          VM by SNMP/facvm.raid,5m)=0
+        priority: HIGH
+        dependencies:
+        - name: FortiAuthenticator VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAuthenticator VM by SNMP/facvm.uptime,5m)=1
+    tags:
+    - tag: class
+      value: network
+    - tag: vendor
+      value: Fortinet
+    vendor:
+      name: Community
+      version: 7.4-1.0.0
+    macros:
+    - macro: '{$FACVM.IF.MATCHES}'
+      value: ^.+$
+      description: Include interface names matching this regular expression.
+    - macro: '{$FACVM.LINK.ALERT}'
+      value: '0'
+      description: Set {$FACVM.LINK.ALERT:"port1"} to 1 on a host to require port1 up.
+    - macro: '{$FACVM.ERRORS.WARN}'
+      value: '1'
+      description: Sustained errors per second in either direction.
+    - macro: '{$FACVM.DISCARDS.WARN}'
+      value: '10'
+      description: Sustained discards per second in either direction.
+    - macro: '{$FACVM.UTIL.WARN}'
+      value: '90'
+      description: Sustained bandwidth per direction as a percentage of the current nonzero link speed.
+    - macro: '{$FACVM.STATE.MIN}'
+      value: '1'
+      description: Minimum expected complete state rows before filters.
+    - macro: '{$FACVM.TRAFFIC.MIN}'
+      value: '1'
+      description: Set to the number of required counter pairs after checking the device. Zero disables the collection alert.
+    - macro: '{$FACVM.QUALITY.MIN}'
+      value: '1'
+      description: Minimum expected complete quality rows before filters.
+    - macro: '{$FACVM.TRAFFIC.INTERVAL}'
+      value: 1m
+      description: For 64-bit counters. Set to 15s on interfaces with only 32-bit counters.
+    - macro: '{$FACVM.CPU.WARN}'
+      value: '90'
+      description: Sustained cpu utilization warning threshold.
+    - macro: '{$FACVM.MEMORY.WARN}'
+      value: '90'
+      description: Sustained memory utilization warning threshold.
+    - macro: '{$FACVM.DISK.WARN}'
+      value: '80'
+      description: Sustained log disk utilization warning threshold.
+    - macro: '{$FACVM.AUTH.FAILURES.WARN}'
+      value: '0'
+      description: Rolling five-minute failure count. Zero disables the alert. Set a site-specific count after observing normal activity.
+    valuemaps:
+    - uuid: 35b07aca73154a4aa8488f2343842ee4
+      name: IF-MIB admin
+      mappings:
+      - value: '1'
+        newvalue: Up
+      - value: '2'
+        newvalue: Down
+      - value: '3'
+        newvalue: Testing
+    - uuid: 5ee4c572b67349038630a8db4f9b7525
+      name: IF-MIB oper
+      mappings:
+      - value: '1'
+        newvalue: Up
+      - value: '2'
+        newvalue: Down
+      - value: '3'
+        newvalue: Testing
+      - value: '4'
+        newvalue: Unknown
+      - value: '5'
+        newvalue: Dormant
+      - value: '6'
+        newvalue: Not present
+      - value: '7'
+        newvalue: Lower layer down
+    - uuid: 72d166f4b5b9426ca61f4e95c1b7f69f
+      name: FortiAuthenticator HA
+      mappings:
+      - value: '1'
+        newvalue: Determining
+      - value: '2'
+        newvalue: Cluster primary
+      - value: '3'
+        newvalue: Cluster secondary
+      - value: '4'
+        newvalue: Standalone primary
+      - value: '5'
+        newvalue: Load balancer
+      - value: '255'
+        newvalue: Disabled
+    - uuid: 6693ab464ef5443d9ca29e30c2a57d5c
+      name: FortiAuthenticator RAID
+      mappings:
+      - value: '0'
+        newvalue: Absent or unknown
+      - value: '1'
+        newvalue: OK
+      - value: '2'
+        newvalue: Degraded
+      - value: '3'
+        newvalue: Failed
+      - value: '4'
+        newvalue: Initializing
+      - value: '5'
+        newvalue: Verifying
+      - value: '6'
+        newvalue: Rebuilding
+    discovery_rules:
+    - uuid: 87faf0b9ee9a433993f78ce4b08eca06
+      name: Port discovery
+      type: DEPENDENT
+      key: facvm.state.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: facvm.state.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFADMINSTATUS}'
+        - 1.3.6.1.2.1.2.2.1.7
+        - '0'
+        - '{#IFOPERSTATUS}'
+        - 1.3.6.1.2.1.2.2.1.8
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              if (!(valid(r['{#IFADMINSTATUS}']) && valid(r['{#IFOPERSTATUS}']))) continue;
+              rows.push(row);
+          }
+          return JSON.stringify(rows);
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: 4708dc131e5f41129a0db24148a4f0b2
+        name: Port {#LABEL} • Admin state
+        type: DEPENDENT
+        key: facvm.state.admin[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: facvm.state.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: state
+        - tag: interface
+          value: '{#LABEL}'
+        valuemap:
+          name: IF-MIB admin
+      - uuid: 092ba843a7274de2bee64b4ad5669fa9
+        name: Port {#LABEL} • Operational state
+        type: DEPENDENT
+        key: facvm.state.oper[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: facvm.state.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.8.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        tags:
+        - tag: component
+          value: state
+        - tag: interface
+          value: '{#LABEL}'
+        valuemap:
+          name: IF-MIB oper
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#LABEL}'
+          value: '{$FACVM.IF.MATCHES}'
+      trigger_prototypes:
+      - uuid: 0f62a1650e6a4e0d83c75043df5c8fa4
+        name: Expected interface {#LABEL} is down
+        expression: '{$FACVM.LINK.ALERT:"{#LABEL}"}=1 and count(/FortiAuthenticator VM by SNMP/facvm.state.oper[{#SNMPINDEX}],4m,"eq",2)>=3 and count(/FortiAuthenticator
+          VM by SNMP/facvm.state.oper[{#SNMPINDEX}],4m,"ne",2)=0 and count(/FortiAuthenticator VM by SNMP/facvm.state.admin[{#SNMPINDEX}],4m,"eq",1)>=3
+          and count(/FortiAuthenticator VM by SNMP/facvm.state.admin[{#SNMPINDEX}],4m,"ne",1)=0 and nodata(/FortiAuthenticator VM by SNMP/facvm.state.oper[{#SNMPINDEX}],2m)=0
+          and nodata(/FortiAuthenticator VM by SNMP/facvm.state.admin[{#SNMPINDEX}],2m)=0'
+        priority: AVERAGE
+        dependencies:
+        - name: FortiAuthenticator VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAuthenticator VM by SNMP/facvm.uptime,5m)=1
+    - uuid: be202eca38ea430a9561cf2baf66a47f
+      name: Bandwidth discovery
+      type: DEPENDENT
+      key: facvm.traffic.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: facvm.traffic.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFHCINOCTETS}'
+        - 1.3.6.1.2.1.31.1.1.1.6
+        - '0'
+        - '{#IFHCOUTOCTETS}'
+        - 1.3.6.1.2.1.31.1.1.1.10
+        - '0'
+        - '{#IFINOCTETS}'
+        - 1.3.6.1.2.1.2.2.1.10
+        - '0'
+        - '{#IFOUTOCTETS}'
+        - 1.3.6.1.2.1.2.2.1.16
+        - '0'
+        - '{#IFHIGHSPEED}'
+        - 1.3.6.1.2.1.31.1.1.1.15
+        - '0'
+        - '{#IFSPEED}'
+        - 1.3.6.1.2.1.2.2.1.5
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              var hc = valid(r['{#IFHCINOCTETS}']) && valid(r['{#IFHCOUTOCTETS}']);
+              if (!hc && !(valid(r['{#IFINOCTETS}']) && valid(r['{#IFOUTOCTETS}']))) continue;
+              var high = valid(r['{#IFHIGHSPEED}']) && (Number(r['{#IFHIGHSPEED}']) > 0 || !valid(r['{#IFSPEED}']));
+              row['{#RXOID}'] = hc ? '1.3.6.1.2.1.31.1.1.1.6' : '1.3.6.1.2.1.2.2.1.10';
+              row['{#TXOID}'] = hc ? '1.3.6.1.2.1.31.1.1.1.10' : '1.3.6.1.2.1.2.2.1.16';
+              row['{#SPEEDOID}'] = high ? '1.3.6.1.2.1.31.1.1.1.15' : '1.3.6.1.2.1.2.2.1.5';
+              row['{#SCALE}'] = high ? '1000000' : '1';
+              row['{#WIDTH}'] = hc ? '64' : '32';
+              rows.push(row);
+          }
+          return JSON.stringify(rows);
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: d8a2974b05cd474ca61b140bf7eba063
+        name: Bandwidth {#LABEL} • Received
+        type: DEPENDENT
+        key: facvm.traffic.rx[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: facvm.traffic.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - '{#RXOID}.{#SNMPINDEX}'
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: traffic
+        - tag: interface
+          value: '{#LABEL}'
+        - tag: counter-bits
+          value: '{#WIDTH}'
+        units: bps
+        description: Octet counter converted to bits per second. A counter reset or wrap can cause a gap. Check the counter-bits tag.
+      - uuid: fe5cd24ee5fb4eec935962a2474b35c5
+        name: Bandwidth {#LABEL} • Sent
+        type: DEPENDENT
+        key: facvm.traffic.tx[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: facvm.traffic.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - '{#TXOID}.{#SNMPINDEX}'
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: traffic
+        - tag: interface
+          value: '{#LABEL}'
+        - tag: counter-bits
+          value: '{#WIDTH}'
+        units: bps
+        description: Octet counter converted to bits per second. A counter reset or wrap can cause a gap. Check the counter-bits tag.
+      - uuid: 5c5eada6a7d44bc0868a099249e2e638
+        name: Bandwidth {#LABEL} • Speed
+        type: DEPENDENT
+        key: facvm.traffic.speed[{#SNMPINDEX}]
+        history: 14d
+        value_type: UNSIGNED
+        master_item:
+          key: facvm.traffic.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - '{#SPEEDOID}.{#SNMPINDEX}'
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: MULTIPLIER
+          parameters:
+          - '{#SCALE}'
+        tags:
+        - tag: component
+          value: traffic
+        - tag: interface
+          value: '{#LABEL}'
+        units: bps
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#LABEL}'
+          value: '{$FACVM.IF.MATCHES}'
+      graph_prototypes:
+      - uuid: ace0c96cfad64851bf7f6c5415dbdc69
+        name: FortiAuthenticator VM bandwidth {#LABEL} (ifIndex {#SNMPINDEX})
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiAuthenticator VM by SNMP
+            key: facvm.traffic.rx[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: 00896B
+          item:
+            host: FortiAuthenticator VM by SNMP
+            key: facvm.traffic.tx[{#SNMPINDEX}]
+      trigger_prototypes:
+      - uuid: 14fb25450d8544bdb4793ca059b6c2a4
+        name: High bandwidth on {#LABEL}
+        expression: last(/FortiAuthenticator VM by SNMP/facvm.traffic.speed[{#SNMPINDEX}])>0 and nodata(/FortiAuthenticator VM by SNMP/facvm.traffic.speed[{#SNMPINDEX}],3m)=0
+          and ((count(/FortiAuthenticator VM by SNMP/facvm.traffic.rx[{#SNMPINDEX}],#3)=3 and min(/FortiAuthenticator VM by SNMP/facvm.traffic.rx[{#SNMPINDEX}],#3)>last(/FortiAuthenticator
+          VM by SNMP/facvm.traffic.speed[{#SNMPINDEX}])*{$FACVM.UTIL.WARN}/100 and nodata(/FortiAuthenticator VM by SNMP/facvm.traffic.rx[{#SNMPINDEX}],5m)=0)
+          or (count(/FortiAuthenticator VM by SNMP/facvm.traffic.tx[{#SNMPINDEX}],#3)=3 and min(/FortiAuthenticator VM by SNMP/facvm.traffic.tx[{#SNMPINDEX}],#3)>last(/FortiAuthenticator
+          VM by SNMP/facvm.traffic.speed[{#SNMPINDEX}])*{$FACVM.UTIL.WARN}/100 and nodata(/FortiAuthenticator VM by SNMP/facvm.traffic.tx[{#SNMPINDEX}],5m)=0))
+        priority: WARNING
+        dependencies:
+        - name: FortiAuthenticator VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAuthenticator VM by SNMP/facvm.uptime,5m)=1
+    - uuid: 08b9684d449c4fefa850f74a0390d470
+      name: Packet quality discovery
+      type: DEPENDENT
+      key: facvm.quality.discovery
+      lifetime: 30d
+      enabled_lifetime_type: DISABLE_AFTER
+      enabled_lifetime: 1h
+      master_item:
+        key: facvm.quality.walk
+      preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#KEEP}'
+        - 1.3.6.1.2.1.1.2
+        - '0'
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '0'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '0'
+        - '{#IFINERRORS}'
+        - 1.3.6.1.2.1.2.2.1.14
+        - '0'
+        - '{#IFOUTERRORS}'
+        - 1.3.6.1.2.1.2.2.1.20
+        - '0'
+        - '{#IFINDISCARDS}'
+        - 1.3.6.1.2.1.2.2.1.13
+        - '0'
+        - '{#IFOUTDISCARDS}'
+        - 1.3.6.1.2.1.2.2.1.19
+        - '0'
+        error_handler: DISCARD_VALUE
+      - type: JAVASCRIPT
+        parameters:
+        - |-
+          var input = JSON.parse(value), rows = [];
+          function valid(x) { return /^[0-9]+$/.test(String(x)); }
+          for (var i = 0; i < input.length; i++) {
+              var r = input[i], id = String(r['{#SNMPINDEX}']);
+              if (!/^[1-9][0-9]*$/.test(id)) continue;
+              var label = String(r['{#IFNAME}'] || '').trim() || String(r['{#IFDESCR}'] || '').trim() || 'ifIndex ' + id;
+              var row = {'{#SNMPINDEX}': id, '{#LABEL}': label};
+              if (!(valid(r['{#IFINERRORS}']) && valid(r['{#IFOUTERRORS}']) && valid(r['{#IFINDISCARDS}']) && valid(r['{#IFOUTDISCARDS}']))) continue;
+              rows.push(row);
+          }
+          return JSON.stringify(rows);
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+      item_prototypes:
+      - uuid: 836ed726457e465c8b658d9549d6db09
+        name: Packet quality {#LABEL} • Ingress errors
+        type: DEPENDENT
+        key: facvm.quality.rx.errors[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: facvm.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.14.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      - uuid: 0c14f100aa5a4c4eacc2c9ce2a113feb
+        name: Packet quality {#LABEL} • Egress errors
+        type: DEPENDENT
+        key: facvm.quality.tx.errors[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: facvm.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.20.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      - uuid: 9680a073dda54318a2f88d55dc27fac0
+        name: Packet quality {#LABEL} • Ingress discards
+        type: DEPENDENT
+        key: facvm.quality.rx.discards[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: facvm.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.13.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      - uuid: 26d06d3900d4463e8f4dbe0b59d02586
+        name: Packet quality {#LABEL} • Egress discards
+        type: DEPENDENT
+        key: facvm.quality.tx.discards[{#SNMPINDEX}]
+        history: 14d
+        value_type: FLOAT
+        master_item:
+          key: facvm.quality.walk
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.19.{#SNMPINDEX}
+          - '0'
+          error_handler: DISCARD_VALUE
+        - type: CHANGE_PER_SECOND
+        tags:
+        - tag: component
+          value: quality
+        - tag: interface
+          value: '{#LABEL}'
+        units: pps
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#LABEL}'
+          value: '{$FACVM.IF.MATCHES}'
+      graph_prototypes:
+      - uuid: dc5f2a660516418191bbcb04d68a6454
+        name: FortiAuthenticator VM errors and discards {#LABEL} (ifIndex {#SNMPINDEX})
+        graph_items:
+        - sortorder: '0'
+          color: 1976D2
+          item:
+            host: FortiAuthenticator VM by SNMP
+            key: facvm.quality.rx.errors[{#SNMPINDEX}]
+        - sortorder: '1'
+          color: 00896B
+          item:
+            host: FortiAuthenticator VM by SNMP
+            key: facvm.quality.tx.errors[{#SNMPINDEX}]
+        - sortorder: '2'
+          color: CE6836
+          item:
+            host: FortiAuthenticator VM by SNMP
+            key: facvm.quality.rx.discards[{#SNMPINDEX}]
+        - sortorder: '3'
+          color: 9551A6
+          item:
+            host: FortiAuthenticator VM by SNMP
+            key: facvm.quality.tx.discards[{#SNMPINDEX}]
+      trigger_prototypes:
+      - uuid: 4779c6c45e844058b9f52712b54c489a
+        name: Sustained errors on {#LABEL}
+        expression: (count(/FortiAuthenticator VM by SNMP/facvm.quality.rx.errors[{#SNMPINDEX}],#3)=3 and min(/FortiAuthenticator VM by SNMP/facvm.quality.rx.errors[{#SNMPINDEX}],#3)>{$FACVM.ERRORS.WARN}
+          and nodata(/FortiAuthenticator VM by SNMP/facvm.quality.rx.errors[{#SNMPINDEX}],5m)=0) or (count(/FortiAuthenticator VM by SNMP/facvm.quality.tx.errors[{#SNMPINDEX}],#3)=3
+          and min(/FortiAuthenticator VM by SNMP/facvm.quality.tx.errors[{#SNMPINDEX}],#3)>{$FACVM.ERRORS.WARN} and nodata(/FortiAuthenticator VM by SNMP/facvm.quality.tx.errors[{#SNMPINDEX}],5m)=0)
+        priority: WARNING
+        dependencies:
+        - name: FortiAuthenticator VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAuthenticator VM by SNMP/facvm.uptime,5m)=1
+      - uuid: 7b9fd5ca24ea4008b20a5f5b1af9f8a8
+        name: Sustained discards on {#LABEL}
+        expression: (count(/FortiAuthenticator VM by SNMP/facvm.quality.rx.discards[{#SNMPINDEX}],#3)=3 and min(/FortiAuthenticator VM by SNMP/facvm.quality.rx.discards[{#SNMPINDEX}],#3)>{$FACVM.DISCARDS.WARN}
+          and nodata(/FortiAuthenticator VM by SNMP/facvm.quality.rx.discards[{#SNMPINDEX}],5m)=0) or (count(/FortiAuthenticator VM by SNMP/facvm.quality.tx.discards[{#SNMPINDEX}],#3)=3
+          and min(/FortiAuthenticator VM by SNMP/facvm.quality.tx.discards[{#SNMPINDEX}],#3)>{$FACVM.DISCARDS.WARN} and nodata(/FortiAuthenticator VM by
+          SNMP/facvm.quality.tx.discards[{#SNMPINDEX}],5m)=0)
+        priority: WARNING
+        dependencies:
+        - name: FortiAuthenticator VM SNMP uptime missing for 5 minutes
+          expression: nodata(/FortiAuthenticator VM by SNMP/facvm.uptime,5m)=1
+    dashboards:
+    - uuid: b45cda62ddca49be9e9195c89d9bb3e5
+      name: FortiAuthenticator VM overview
+      pages:
+      - name: System
+        widgets:
+        - type: item
+          name: Uptime
+          x: '0'
+          y: '0'
+          width: '27'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.uptime
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '31'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: item
+          name: CPU
+          x: '27'
+          y: '0'
+          width: '15'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.cpu
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '36'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: item
+          name: Memory
+          x: '42'
+          y: '0'
+          width: '15'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.memory
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '36'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: item
+          name: Log disk
+          x: '57'
+          y: '0'
+          width: '15'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.disk
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '36'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: item
+          name: Firmware
+          x: '0'
+          y: '2'
+          width: '27'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.version
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '23'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: item
+          name: HA state
+          x: '27'
+          y: '2'
+          width: '15'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.ha
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '23'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: item
+          name: RAID
+          x: '42'
+          y: '2'
+          width: '15'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.raid
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '23'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: item
+          name: Interfaces
+          x: '57'
+          y: '2'
+          width: '15'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.state.rows
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '36'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: graph
+          x: '0'
+          y: '4'
+          width: '36'
+          height: '6'
+          fields:
+          - type: GRAPH
+            name: graphid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              name: FortiAuthenticator VM resource utilization
+          - type: STRING
+            name: reference
+            value: FACG1
+        - type: graph
+          x: '36'
+          y: '4'
+          width: '36'
+          height: '6'
+          fields:
+          - type: GRAPH
+            name: graphid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              name: FortiAuthenticator VM authentication activity over five minutes
+          - type: STRING
+            name: reference
+            value: FACG2
+      - name: Authentication
+        widgets:
+        - type: item
+          name: Events · 5m
+          x: '0'
+          y: '0'
+          width: '18'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.auth.events.5m
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '36'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: item
+          name: Failures · 5m
+          x: '18'
+          y: '0'
+          width: '18'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.auth.failed.5m
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '36'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: item
+          name: Accounting · 5m
+          x: '36'
+          y: '0'
+          width: '18'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.radius.accounting.5m
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '36'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: item
+          name: FSSO users
+          x: '54'
+          y: '0'
+          width: '18'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.fsso
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '36'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: item
+          name: RADIUS logins · 5m
+          x: '0'
+          y: '2'
+          width: '18'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.radius.logins.5m
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '36'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: item
+          name: RADIUS failures · 5m
+          x: '18'
+          y: '2'
+          width: '18'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.radius.failed.5m
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '36'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: item
+          name: LDAP logins · 5m
+          x: '36'
+          y: '2'
+          width: '18'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.ldap.logins.5m
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '36'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: item
+          name: LDAP failures · 5m
+          x: '54'
+          y: '2'
+          width: '18'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.ldap.failed.5m
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '36'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: graph
+          x: '0'
+          y: '4'
+          width: '36'
+          height: '6'
+          fields:
+          - type: GRAPH
+            name: graphid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              name: FortiAuthenticator VM RADIUS over five minutes
+          - type: STRING
+            name: reference
+            value: FACG3
+        - type: graph
+          x: '36'
+          y: '4'
+          width: '36'
+          height: '6'
+          fields:
+          - type: GRAPH
+            name: graphid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              name: FortiAuthenticator VM LDAP over five minutes
+          - type: STRING
+            name: reference
+            value: FACG4
+      - name: Capacity
+        widgets:
+        - type: item
+          name: Local users
+          x: '0'
+          y: '0'
+          width: '18'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.users
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '36'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: item
+          name: Groups
+          x: '18'
+          y: '0'
+          width: '18'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.groups
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '36'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: item
+          name: FortiTokens
+          x: '36'
+          y: '0'
+          width: '18'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.tokens
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '36'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: item
+          name: RADIUS clients
+          x: '54'
+          y: '0'
+          width: '18'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.nas
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '36'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: item
+          name: Users remaining
+          x: '0'
+          y: '2'
+          width: '18'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.users.free
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '36'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: item
+          name: Groups remaining
+          x: '18'
+          y: '2'
+          width: '18'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.groups.free
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '36'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: item
+          name: Tokens remaining
+          x: '36'
+          y: '2'
+          width: '18'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.tokens.free
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '36'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: item
+          name: Clients remaining
+          x: '54'
+          y: '2'
+          width: '18'
+          height: '2'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              key: facvm.nas.free
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '36'
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: units_size
+            value: '23'
+        - type: graph
+          x: '0'
+          y: '4'
+          width: '36'
+          height: '6'
+          fields:
+          - type: GRAPH
+            name: graphid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              name: FortiAuthenticator VM remaining capacity
+          - type: STRING
+            name: reference
+            value: FACG5
+        - type: graph
+          x: '36'
+          y: '4'
+          width: '36'
+          height: '6'
+          fields:
+          - type: GRAPH
+            name: graphid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              name: FortiAuthenticator VM FSSO capacity
+          - type: STRING
+            name: reference
+            value: FACG6
+      - name: Bandwidth
+        widgets:
+        - type: graphprototype
+          x: '0'
+          y: '0'
+          width: '72'
+          height: '15'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              name: FortiAuthenticator VM bandwidth {#LABEL} (ifIndex {#SNMPINDEX})
+          - type: STRING
+            name: reference
+            value: FACA2
+          - type: INTEGER
+            name: columns
+            value: '2'
+          - type: INTEGER
+            name: rows
+            value: '3'
+      - name: Errors and discards
+        widgets:
+        - type: graphprototype
+          x: '0'
+          y: '0'
+          width: '72'
+          height: '15'
+          fields:
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: FortiAuthenticator VM by SNMP
+              name: FortiAuthenticator VM errors and discards {#LABEL} (ifIndex {#SNMPINDEX})
+          - type: STRING
+            name: reference
+            value: FACA3
+          - type: INTEGER
+            name: columns
+            value: '2'
+          - type: INTEGER
+            name: rows
+            value: '3'
+  graphs:
+  - uuid: df2d8d4fea8f474892e8ddce4932ca8f
+    name: FortiAuthenticator VM resource utilization
+    graph_items:
+    - sortorder: '0'
+      color: 1C73CD
+      item:
+        host: FortiAuthenticator VM by SNMP
+        key: facvm.cpu
+    - sortorder: '1'
+      color: E38C21
+      item:
+        host: FortiAuthenticator VM by SNMP
+        key: facvm.memory
+    - sortorder: '2'
+      color: 138B67
+      item:
+        host: FortiAuthenticator VM by SNMP
+        key: facvm.disk
+  - uuid: db7db4566d6a4c0fa3556382214052cc
+    name: FortiAuthenticator VM authentication activity over five minutes
+    graph_items:
+    - sortorder: '0'
+      color: 1C73CD
+      item:
+        host: FortiAuthenticator VM by SNMP
+        key: facvm.auth.events.5m
+    - sortorder: '1'
+      color: E38C21
+      item:
+        host: FortiAuthenticator VM by SNMP
+        key: facvm.auth.failed.5m
+  - uuid: 97b0fba7caaa4576bf334a2a7ecfc238
+    name: FortiAuthenticator VM RADIUS over five minutes
+    graph_items:
+    - sortorder: '0'
+      color: 1C73CD
+      item:
+        host: FortiAuthenticator VM by SNMP
+        key: facvm.radius.logins.5m
+    - sortorder: '1'
+      color: E38C21
+      item:
+        host: FortiAuthenticator VM by SNMP
+        key: facvm.radius.failed.5m
+    - sortorder: '2'
+      color: 138B67
+      item:
+        host: FortiAuthenticator VM by SNMP
+        key: facvm.radius.accounting.5m
+  - uuid: b258ed2836854af49432d786bafe5d1c
+    name: FortiAuthenticator VM LDAP over five minutes
+    graph_items:
+    - sortorder: '0'
+      color: 1C73CD
+      item:
+        host: FortiAuthenticator VM by SNMP
+        key: facvm.ldap.logins.5m
+    - sortorder: '1'
+      color: E38C21
+      item:
+        host: FortiAuthenticator VM by SNMP
+        key: facvm.ldap.failed.5m
+  - uuid: 074cd4490c504f3cb55f6fee4c71f367
+    name: FortiAuthenticator VM remaining capacity
+    graph_items:
+    - sortorder: '0'
+      color: 1C73CD
+      item:
+        host: FortiAuthenticator VM by SNMP
+        key: facvm.users.free
+    - sortorder: '1'
+      color: E38C21
+      item:
+        host: FortiAuthenticator VM by SNMP
+        key: facvm.groups.free
+    - sortorder: '2'
+      color: 138B67
+      item:
+        host: FortiAuthenticator VM by SNMP
+        key: facvm.tokens.free
+    - sortorder: '3'
+      color: 99428C
+      item:
+        host: FortiAuthenticator VM by SNMP
+        key: facvm.nas.free
+  - uuid: a32bf5c5d5aa48a8aee4c63d9ec7d3a6
+    name: FortiAuthenticator VM FSSO capacity
+    graph_items:
+    - sortorder: '0'
+      color: 1C73CD
+      item:
+        host: FortiAuthenticator VM by SNMP
+        key: facvm.fsso
+    - sortorder: '1'
+      color: E38C21
+      item:
+        host: FortiAuthenticator VM by SNMP
+        key: facvm.fsso.free
