@@ -1,0 +1,46 @@
+name: Publish FortiExtender 1.0.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-fortiextender-1.0.1.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.repository == 'kayesshu/zabbix-fortinet-snmp' && github.event.before == '5120ea04f10d28f39a835eb2dd06be2ed6a39dc8'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the commit that passed the template tests
+        uses: actions/checkout@v6
+        with:
+          ref: 5120ea04f10d28f39a835eb2dd06be2ed6a39dc8
+          persist-credentials: false
+      - name: Package the four stable imports, documentation and tools
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '5120ea04f10d28f39a835eb2dd06be2ed6a39dc8'
+          grep -Fx '      version: 7.4-1.1.0' templates/fortiswitch.yaml
+          grep -Fx '      version: 7.4-1.0.0' templates/fortigate.yaml
+          grep -Fx '      version: 7.4-1.0.1' templates/fortiextender.yaml
+          grep -Fx '      version: 7.4-1.0.0' templates/fortianalyzer.yaml
+          echo '8e2decc4fc75385746a6f7c4d2d8c195f7a947d5f104ca8838a3f3d742d832ac  templates/fortiextender.yaml' | sha256sum -c -
+          TZ=UTC git archive --format=zip --prefix=zabbix-fortinet-snmp-fortiextender-1.0.1/ -o zabbix-fortinet-snmp-fortiextender-1.0.1.zip HEAD README.md docs tools templates/fortianalyzer.yaml templates/fortiswitch.yaml templates/fortiextender.yaml templates/fortigate.yaml
+          unzip -t zabbix-fortinet-snmp-fortiextender-1.0.1.zip
+          for file in fortianalyzer.yaml fortiextender.yaml fortigate.yaml fortiswitch.yaml; do
+            cp "templates/$file" .
+            test "$(grep -c 'inventory_link:' "$file")" = 7
+            unzip -p zabbix-fortinet-snmp-fortiextender-1.0.1.zip "*/templates/$file" | cmp - "$file"
+          done
+          sha256sum fortianalyzer.yaml fortiextender.yaml fortigate.yaml fortiswitch.yaml zabbix-fortinet-snmp-fortiextender-1.0.1.zip > SHA256SUMS
+      - name: Publish verified downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create fortiextender-v1.0.1 --repo "$GITHUB_REPOSITORY" --target "$(git rev-parse HEAD)" --latest \
+            --title "FortiExtender 1.0.1 for Zabbix 7.4" \
+            --notes-file docs/releases/fortiextender-1.0.1.md fortianalyzer.yaml fortiextender.yaml fortigate.yaml fortiswitch.yaml zabbix-fortinet-snmp-fortiextender-1.0.1.zip SHA256SUMS
