@@ -1,0 +1,47 @@
+name: Publish FortiManager VM 1.0.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-fortimanager-1.0.0.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.repository == 'kayesshu/zabbix-fortinet-snmp' && github.event.before == 'fef74f49071838d416fec0499a15107e397a0d7d'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the commit that passed the template tests
+        uses: actions/checkout@v6
+        with:
+          ref: fef74f49071838d416fec0499a15107e397a0d7d
+          persist-credentials: false
+      - name: Package the five stable imports, documentation and tools
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'fef74f49071838d416fec0499a15107e397a0d7d'
+          grep -Fx '      version: 7.4-1.1.0' templates/fortiswitch.yaml
+          grep -Fx '      version: 7.4-1.0.0' templates/fortigate.yaml
+          grep -Fx '      version: 7.4-1.0.1' templates/fortiextender.yaml
+          grep -Fx '      version: 7.4-1.0.0' templates/fortianalyzer.yaml
+          grep -Fx '      version: 7.4-1.0.0' templates/fortimanager.yaml
+          echo '7275fe0e79e4ed3b0a885243a844a201de620bbb97e62dd93cc41045a4bf3344  templates/fortimanager.yaml' | sha256sum -c -
+          TZ=UTC git archive --format=zip --prefix=zabbix-fortinet-snmp-fortimanager-1.0.0/ -o zabbix-fortinet-snmp-fortimanager-1.0.0.zip HEAD README.md docs tools templates/fortianalyzer.yaml templates/fortiswitch.yaml templates/fortiextender.yaml templates/fortigate.yaml templates/fortimanager.yaml
+          unzip -t zabbix-fortinet-snmp-fortimanager-1.0.0.zip
+          for file in fortianalyzer.yaml fortiextender.yaml fortigate.yaml fortimanager.yaml fortiswitch.yaml; do
+            cp "templates/$file" .
+            test "$(grep -c 'inventory_link:' "$file")" = 7
+            unzip -p zabbix-fortinet-snmp-fortimanager-1.0.0.zip "*/templates/$file" | cmp - "$file"
+          done
+          sha256sum fortianalyzer.yaml fortiextender.yaml fortigate.yaml fortimanager.yaml fortiswitch.yaml zabbix-fortinet-snmp-fortimanager-1.0.0.zip > SHA256SUMS
+      - name: Publish verified downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create fortimanager-v1.0.0 --repo "$GITHUB_REPOSITORY" --target "$(git rev-parse HEAD)" --latest \
+            --title "FortiManager VM 1.0.0 for Zabbix 7.4" \
+            --notes-file docs/releases/fortimanager-1.0.0.md fortianalyzer.yaml fortiextender.yaml fortigate.yaml fortimanager.yaml fortiswitch.yaml zabbix-fortinet-snmp-fortimanager-1.0.0.zip SHA256SUMS
