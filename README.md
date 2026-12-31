@@ -10,22 +10,23 @@ One independent template per product. Import the YAML for each product you monit
 | FortiGate standalone | 1.0.0 | [fortigate.yaml](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortigate-v1.0.0/fortigate.yaml) | [Deployment](docs/fortigate.md) · [Inventory upgrade](docs/fortigate.md#automatic-host-inventory) · [SQL](tools/verify-fortigate.sql) |
 | FortiExtender | 1.0.1 | [fortiextender.yaml](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortiextender-v1.0.1/fortiextender.yaml) | [Deployment](docs/fortiextender.md) · [Upgrade](docs/fortiextender.md#upgrade-from-100) · [SQL](tools/verify-fortiextender.sql) |
 | FortiAnalyzer VM | 1.0.0 | [fortianalyzer.yaml](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortianalyzer-v1.0.0/fortianalyzer.yaml) | [Deployment](docs/forti-vm.md) · [Inventory check](tools/check-forti-vm-inventory.sql) · [SQL](tools/verify-forti-vm.sql) |
+| FortiManager VM | 1.0.0 | [fortimanager.yaml](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortimanager-v1.0.0/fortimanager.yaml) | [Deployment](docs/fortimanager.md) · [Inventory check](tools/check-forti-vm-inventory.sql) · [SQL](tools/verify-forti-vm.sql) |
 
-[Download all four stable templates with docs and tools](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortiextender-v1.0.1/zabbix-fortinet-snmp-fortiextender-1.0.1.zip) · [Checksums](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortiextender-v1.0.1/SHA256SUMS)
+[Download all five stable templates with docs and tools](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortimanager-v1.0.0/zabbix-fortinet-snmp-fortimanager-1.0.0.zip) · [Checksums](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/download/fortimanager-v1.0.0/SHA256SUMS)
 
-Release notes for [FortiExtender 1.0.1](docs/releases/fortiextender-1.0.1.md), [FortiAnalyzer 1.0.0](docs/releases/fortianalyzer-1.0.0.md), [FortiGate 1.0.0](docs/releases/fortigate-1.0.0.md) and [FortiSwitch 1.1.0](docs/releases/1.1.0.md). [Previous FortiSwitch 1.0.0](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/tag/v1.0.0)
+Release notes for [FortiManager 1.0.0](docs/releases/fortimanager-1.0.0.md), [FortiExtender 1.0.1](docs/releases/fortiextender-1.0.1.md), [FortiAnalyzer 1.0.0](docs/releases/fortianalyzer-1.0.0.md), [FortiGate 1.0.0](docs/releases/fortigate-1.0.0.md) and [FortiSwitch 1.1.0](docs/releases/1.1.0.md). [Previous FortiSwitch 1.0.0](https://github.com/kayesshu/zabbix-fortinet-snmp/releases/tag/v1.0.0)
 
-The latest development files are [FortiSwitch](templates/fortiswitch.yaml), [FortiGate](templates/fortigate.yaml), [FortiExtender](templates/fortiextender.yaml) and [FortiAnalyzer](templates/fortianalyzer.yaml) on `main`. Extract the ZIP before importing. Keep **Delete missing** off during upgrades.
+The latest development files are [FortiSwitch](templates/fortiswitch.yaml), [FortiGate](templates/fortigate.yaml), [FortiExtender](templates/fortiextender.yaml), [FortiAnalyzer](templates/fortianalyzer.yaml) and [FortiManager](templates/fortimanager.yaml) on `main`. Extract the ZIP before importing. Keep **Delete missing** off during upgrades.
 
 ## FortiAnalyzer VM by SNMP
 
 The [field check](docs/forti-vm.md#fortianalyzer-100) on 7.4.10 build 2778 confirmed 210 discovered items, seven populated inventory fields and five dashboard pages. Check resource usage, log rates, indexing lag, daily volumes, ADOMs, log sources, forwarding and interfaces. Read the [migration notes](docs/forti-vm.md#inventory-ownership) before linking to a host that already has automatic inventory.
 
-## FortiManager VM pilot
+## FortiManager VM by SNMP
 
-[FortiManager VM 0.1.1](templates/fortimanager.yaml) is available separately on `main`. A simulated profile with 12 interfaces, 20 ADOMs and one managed device produced 152 discovered items on Zabbix 7.4.14. All four dashboard pages rendered in the lab. Field verification is pending.
+The operator verified monitoring and all four dashboard pages on a VM running 7.4.10 build 2778. The template covers resource usage, interfaces, ADOMs, policy packages and managed device status. Connection and synchronization warnings are opt-in.
 
-Start with the [FortiManager pilot guide](docs/fortimanager.md), [standalone probe](tools/probe_forti_vm.py) and [read-only verification SQL](tools/verify-forti-vm.sql).
+Start with the [FortiManager guide](docs/fortimanager.md), [standalone probe](tools/probe_forti_vm.py) and [read-only verification SQL](tools/verify-forti-vm.sql).
 
 ## FortiExtender by SNMP
 
@@ -75,7 +76,7 @@ The YAML uses numeric OIDs. Production polling requires no Python, shell scripts
 
 ## Validation status
 
-All four stable templates were imported and reimported on **Zabbix 7.4.14**. The switch monitoring in 1.0.0 passed operator acceptance on three physical switches. FortiSwitch inventory was tested with simulated SNMPv2c devices. The FortiGate 1.0.0 monitoring configuration passed field verification with SNMPv3 on an FG-90G. See [switch test details](docs/testing.md) and [FortiExtender lab evidence](docs/fortiextender.md#lab-evidence) for what was measured. Exact firmware, model and SNMP views affect availability. Direct polling of the switch is required. FortiGate controller tables use different indexes and OIDs.
+All five stable templates were imported and reimported on **Zabbix 7.4.14**. The switch monitoring in 1.0.0 passed operator acceptance on three physical switches. FortiSwitch inventory was tested with simulated SNMPv2c devices. The FortiGate 1.0.0 monitoring configuration passed field verification with SNMPv3 on an FG-90G. See [switch test details](docs/testing.md) and [FortiExtender lab evidence](docs/fortiextender.md#lab-evidence) for what was measured. Exact firmware, model and SNMP views affect availability. Direct polling of the switch is required. FortiGate controller tables use different indexes and OIDs.
 
 Contributions should include a model, firmware, Zabbix version and a sanitized capability report. Keep credentials, raw walks, addresses, device serials, real interface labels, configuration exports and proprietary MIB files out of issues and commits.
 

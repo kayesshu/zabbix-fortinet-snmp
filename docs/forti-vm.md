@@ -1,11 +1,11 @@
 # FortiAnalyzer and FortiManager VM monitoring
 
-FortiAnalyzer 1.0.0 is stable. [FortiManager 0.1.1](fortimanager.md) is a separate pilot on [main](https://github.com/kayesshu/zabbix-fortinet-snmp/tree/main). Each template includes triggers, discovery rules, graphs, a dashboard and inventory links for Zabbix 7.4.
+FortiAnalyzer 1.0.0 and [FortiManager 1.0.0](fortimanager.md) are separate stable templates. Each template includes triggers, discovery rules, graphs, a dashboard and inventory links for Zabbix 7.4.
 
 | Product | VM sysObjectID | Template | Direct SNMP items | Discovery rules | Dashboard pages |
 |---|---|---|---:|---:|---:|
 | FortiAnalyzer | 1.3.6.1.4.1.12356.103.3.64 | [fortianalyzer.yaml](../templates/fortianalyzer.yaml) | 19 | 6 | 5 |
-| FortiManager | 1.3.6.1.4.1.12356.103.1.64 | [fortimanager.yaml](https://github.com/kayesshu/zabbix-fortinet-snmp/blob/main/templates/fortimanager.yaml) | 16 | 5 | 4 |
+| FortiManager | 1.3.6.1.4.1.12356.103.1.64 | [fortimanager.yaml](../templates/fortimanager.yaml) | 16 | 5 | 4 |
 
 An SNMP item can require several packets. These counts describe the Zabbix configuration. Actual traffic depends on the number of rows, response size, retries and polling intervals.
 
@@ -36,7 +36,7 @@ For a conflict, test on a separate host first. When ready to migrate, export the
 
 ## Check the VMs first
 
-Run the [standalone probe](../tools/probe_forti_vm.py) from the polling server with Python 3 and the Net-SNMP client utilities installed. Use a read-only account restricted to the poller. Commands below assume the repository or pilot ZIP root. Use your actual management addresses at the prompts.
+Run the [standalone probe](../tools/probe_forti_vm.py) from the polling server with Python 3 and the Net-SNMP client utilities installed. Use a read-only account restricted to the poller. Commands below assume the repository or extracted ZIP root. Use your actual management addresses at the prompts.
 
 ```bash
 python3 tools/probe_forti_vm.py --probe-version

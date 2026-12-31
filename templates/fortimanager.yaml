@@ -7,7 +7,7 @@ zabbix_export:
   - uuid: f1883eb1699641fc93d65d841237fc84
     template: FortiManager VM by SNMP
     name: FortiManager VM by SNMP
-    description: FortiManager VM SNMP pilot. Check the VM model and feature tables with the probe. SNMPv2c or v3, direct polling. Inventory can populate
+    description: FortiManager VM by SNMP. Check the VM model and feature tables with the probe. SNMPv2c or v3, direct polling. Inventory can populate
       seven fields.
     groups:
     - name: Templates/Network devices/Fortinet SNMP
@@ -795,7 +795,7 @@ zabbix_export:
       value: Fortinet
     vendor:
       name: Community
-      version: 7.4-0.1.1
+      version: 7.4-1.0.0
     macros:
     - macro: '{$FMGVM.IF.MATCHES}'
       value: ^.+$

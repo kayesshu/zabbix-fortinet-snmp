@@ -1,6 +1,10 @@
-# FortiManager VM by SNMP 0.1.1 pilot
+# FortiManager VM by SNMP 1.0.0
 
-This pilot targets directly polled FortiManager VMs on Zabbix 7.4. The 0.1.1 update keeps the 0.1.0 polling configuration and revises the System and Management dashboards. The FortiAnalyzer template is separate.
+The operator verified monitoring and all four dashboards on a directly polled FortiManager VM running 7.4.10 build 2778. This template targets Zabbix 7.4. FortiAnalyzer has its own template.
+
+## Upgrade from 0.1.1
+
+Only the version and description changed. The 0.1.1 pilot can continue polling without reimport. To display `7.4-1.0.0`, export local edits and import the stable YAML with **Update existing** enabled for Templates. Skip updates to Template dashboards and leave **Delete missing** off. Keep the host linked. The Zabbix 7.4.14 lab upgrade preserved all 152 discovered item IDs and all four page IDs with these settings. Updating dashboards can recreate their page IDs.
 
 ## Install without disturbing production monitoring
 
